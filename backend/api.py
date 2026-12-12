@@ -6,12 +6,15 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException
 
-from . import db
+from . import db, grammar
 from .cosmetics import COSMETICS
 from .models import (
     AnswerResult, AnswerSubmit, PlayerState, StatsResponse,
     DecomposeAnswerSubmit, DecomposeAnswerResult,
     EquipCosmeticRequest, BuyCosmeticRequest,
+    GrammarAnswerResult, GrammarAnswerSubmit, GrammarBank, GrammarBlankResult,
+    GrammarPassageResult, GrammarPassageSubmit, GrammarProgress,
+    GrammarStageFinish, GrammarStageProgress, GrammarStageResult, GrammarUnlockAllRequest,
 )
 
 router = APIRouter(prefix="/api")
@@ -229,3 +232,154 @@ def buy_cosmetic_endpoint(payload: BuyCosmeticRequest) -> PlayerState:
     except db.BuyCosmeticError as e:
         raise HTTPException(400, e.reason)
     return PlayerState(**new_state)
+
+
+# ============== 英语三步闯关 (san-bu) ==============
+
+@router.get("/grammar/bank", response_model=GrammarBank)
+def get_grammar_bank() -> GrammarBank:
+    """题库 + 关卡定义。内容固定,前端进游戏时拉一次。"""
+    return GrammarBank(**grammar.bank())
+
+
+def _grammar_progress() -> GrammarProgress:
+    records = db.get_grammar_progress()
+    unlock_all = db.get_grammar_unlock_all()
+    passed = {sid for sid, r in records.items() if r["passed"]}
+    stages = {}
+    for st in grammar.STAGES:
+        r = records.get(st["id"])
+        stages[st["id"]] = GrammarStageProgress(
+            attempted=r is not None,
+            best=r["best"] if r else 0,
+            total=len(st["items"]),
+            passed=st["id"] in passed,
+            unlocked=grammar.unlocked(st["id"], passed, unlock_all),
+        )
+    # 题库改过之后,错题本里可能有已经不存在的空,跳过
+    book = [i for i in db.get_grammar_book() if i in grammar.ITEMS]
+    return GrammarProgress(
+        stages=stages,
+        book=book,
+        passed_count=sum(1 for sid in passed if sid in grammar.STAGE_MAP),
+        unlock_all=unlock_all,
+    )
+
+
+@router.get("/grammar/progress", response_model=GrammarProgress)
+def get_grammar_progress() -> GrammarProgress:
+    """每关成绩、是否解锁、错题本。"""
+    return _grammar_progress()
+
+
+def _record_grammar_stats(n_correct: int, n_answered: int) -> dict:
+    """更新共享的答题统计 (英语闯关不发金币)。返回最新 player_state。"""
+    db.update_player_state(correct_delta=n_correct, answered_delta=n_answered)
+    return db.get_player_state()
+
+
+@router.post("/grammar/answer", response_model=GrammarAnswerResult)
+def submit_grammar_answer(payload: GrammarAnswerSubmit) -> GrammarAnswerResult:
+    """单句三步的第三步:判对错、记录、更新错题本。"""
+    item = grammar.ITEMS.get(payload.item_id)
+    if item is None:
+        raise HTTPException(404, "unknown_item")
+
+    correct = grammar.is_correct(item["id"], payload.user_answer)
+    perfect = correct and payload.pred_misses == 0 and payload.cat_misses == 0
+    book_add = [item["id"]] if not correct and payload.mode != "review" else []
+    book_remove = [item["id"]] if correct and payload.mode == "book" else []
+    db.record_grammar_answers(
+        [{
+            "item_id": item["id"], "stage_id": item["stage_id"], "mode": payload.mode,
+            "user_answer": payload.user_answer.strip(), "correct": correct, "perfect": perfect,
+            "pred_misses": payload.pred_misses, "cat_misses": payload.cat_misses,
+            "elapsed_ms": payload.elapsed_ms,
+        }],
+        book_add=book_add,
+        book_remove=book_remove,
+    )
+    state = _record_grammar_stats(int(correct), 1)
+    return GrammarAnswerResult(
+        correct=correct,
+        expected=item["answer"],
+        perfect=perfect,
+        book_count=len(db.get_grammar_book()),
+        today_done=state["today_done"],
+        daily_target_reached=state["today_done"] >= DAILY_TARGET,
+    )
+
+
+@router.post("/grammar/stage", response_model=GrammarStageResult)
+def finish_grammar_stage(payload: GrammarStageFinish) -> GrammarStageResult:
+    """单句关做完一整关:按错的个数判过关,记最好成绩。"""
+    stage = grammar.STAGE_MAP.get(payload.stage_id)
+    if stage is None or stage["kind"] != "drill":
+        raise HTTPException(404, "unknown_stage")
+    total = len(stage["items"])
+    if payload.correct_count > total:
+        raise HTTPException(400, "too_many_correct")
+    passed = total - payload.correct_count <= stage["max_wrong"]
+    rec = db.record_grammar_stage(
+        stage["id"], correct=payload.correct_count, total=total, passed=passed,
+    )
+    return GrammarStageResult(
+        passed=passed,
+        max_wrong=stage["max_wrong"],
+        best=rec["best"],
+        total=total,
+        next_stage_id=grammar.next_stage_id(stage["id"]) if passed else None,
+    )
+
+
+@router.post("/grammar/passage", response_model=GrammarPassageResult)
+def submit_grammar_passage(payload: GrammarPassageSubmit) -> GrammarPassageResult:
+    """短文关交卷:逐空判分,错的进错题本,记整关成绩。超时只提示,不扣分。"""
+    stage = grammar.STAGE_MAP.get(payload.stage_id)
+    if stage is None or stage["kind"] != "passage":
+        raise HTTPException(404, "unknown_stage")
+    items = stage["items"]
+    if len(payload.answers) != len(items):
+        raise HTTPException(400, "wrong_answer_count")
+
+    results, entries, wrong = [], [], []
+    for item, answer in zip(items, payload.answers):
+        correct = grammar.is_correct(item["id"], answer)
+        results.append(GrammarBlankResult(
+            item_id=item["id"], correct=correct, expected=item["answer"],
+        ))
+        entries.append({
+            "item_id": item["id"], "stage_id": stage["id"], "mode": "passage",
+            "user_answer": answer.strip(), "correct": correct, "perfect": False,
+            "pred_misses": 0, "cat_misses": 0, "elapsed_ms": None,
+        })
+        if not correct:
+            wrong.append(item["id"])
+    db.record_grammar_answers(entries, book_add=wrong, book_remove=[])
+
+    total = len(items)
+    n_correct = total - len(wrong)
+    passed = len(wrong) <= stage["max_wrong"]
+    db.record_grammar_stage(stage["id"], correct=n_correct, total=total, passed=passed)
+    state = _record_grammar_stats(n_correct, total)
+    limit = stage["time_limit"]
+    return GrammarPassageResult(
+        results=results,
+        correct_count=n_correct,
+        total=total,
+        passed=passed,
+        max_wrong=stage["max_wrong"],
+        time_limit=limit,
+        over_time=bool(limit) and payload.elapsed_ms > limit * 1000,
+        book_count=len(db.get_grammar_book()),
+        today_done=state["today_done"],
+        daily_target_reached=state["today_done"] >= DAILY_TARGET,
+        next_stage_id=grammar.next_stage_id(stage["id"]) if passed else None,
+    )
+
+
+@router.post("/grammar/unlock-all", response_model=GrammarProgress)
+def set_grammar_unlock_all(payload: GrammarUnlockAllRequest) -> GrammarProgress:
+    """家长开关:全部解锁 / 恢复按顺序解锁。已有的过关记录不受影响。"""
+    db.set_grammar_unlock_all(payload.enabled)
+    return _grammar_progress()

@@ -106,6 +106,15 @@
   flex: 1;
 }
 
+.game-card.diamond {
+  background: var(--diamond-dark);
+  border-top-color: var(--diamond);
+  border-left-color: var(--diamond);
+  border-right-color: #01579B;
+  border-bottom-color: #01579B;
+  text-shadow: 2px 2px 0 #01579B;
+}
+
 .game-card.orange {
   background: var(--gold, #FFA000);
   border-top-color: #FFD54F;

@@ -73,6 +73,15 @@ CREATE TABLE daily_log (
 
 **注意**: 答案判定在后端做,前端只发 `{a, b, user_answer, elapsed_ms, used_hint}`。这样以后改算法 (例如允许多种正确写法) 只改一处。
 
+### 英语三步闯关 (san-bu)
+
+初一英语综合填空,每个空走三步:找谓语 → 定词性 → 定形式。**不发金币**;和数学游戏共用 `daily_log` (每个空算一题) 和 `player_state` 的答题统计。
+
+- 题库和判分规则都在 `backend/grammar.py` (改题只改这里;`tests/test_grammar_api.py` 会校验每道题的谓语都能在句子里点到)
+- 表: `grammar_answers` (每个空一行)、`grammar_progress` (每关最好成绩/是否过关)、`grammar_book` (错题本);`player_state.grammar_unlock_all` 是家长"全部解锁"开关
+- 端点: `GET /api/grammar/bank`、`GET /api/grammar/progress`、`POST /api/grammar/answer` (单句第三步)、`POST /api/grammar/stage` (单句关结算)、`POST /api/grammar/passage` (短文交卷)、`POST /api/grammar/unlock-all`
+- 前两步 (找谓语、定词性) 是教学脚手架,在前端即时检查,只把点错次数报给后端;第三步的答案由后端判
+
 ## 前端 (`frontend/`)
 
 技术栈: **原生 HTML/CSS/JS,无框架**。理由: 项目小、孩子设备性能可能不高、避免构建步骤。

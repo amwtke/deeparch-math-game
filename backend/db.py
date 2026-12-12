@@ -56,6 +56,11 @@ def _ensure_player_state_columns(conn: sqlite3.Connection) -> None:
         conn.execute(
             "ALTER TABLE player_state ADD COLUMN equipped_cosmetics TEXT DEFAULT '{}'"
         )
+    if "grammar_unlock_all" not in cols:
+        # 英语三步闯关:家长打开"全部解锁"后,不按顺序也能进任何一关
+        conn.execute(
+            "ALTER TABLE player_state ADD COLUMN grammar_unlock_all INTEGER DEFAULT 0"
+        )
 
 
 def init_db() -> None:
@@ -106,6 +111,39 @@ def init_db() -> None:
 
         CREATE INDEX IF NOT EXISTS idx_answers_created ON answers(created_at);
         CREATE INDEX IF NOT EXISTS idx_answers_correct ON answers(correct);
+
+        -- 英语三步闯关 (san-bu):每个空一行
+        CREATE TABLE IF NOT EXISTS grammar_answers (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            item_id TEXT NOT NULL,          -- 题库里的空,如 '1A-0'
+            stage_id TEXT NOT NULL,
+            mode TEXT NOT NULL,             -- drill / book / review / passage
+            user_answer TEXT,
+            correct INTEGER NOT NULL,
+            perfect INTEGER DEFAULT 0,      -- 三步都一次做对 (短文题恒为 0)
+            pred_misses INTEGER DEFAULT 0,  -- 第一步"找谓语"点错几次
+            cat_misses INTEGER DEFAULT 0,   -- 第二步"定词性"选错几次
+            elapsed_ms INTEGER,             -- 短文题不按空计时,留 NULL
+            created_at TEXT DEFAULT (datetime('now', 'localtime'))
+        );
+
+        -- 每关的最好成绩和是否过关 (过关后解锁下一关)
+        CREATE TABLE IF NOT EXISTS grammar_progress (
+            stage_id TEXT PRIMARY KEY,
+            best INTEGER DEFAULT 0,
+            total INTEGER NOT NULL,
+            passed INTEGER DEFAULT 0,
+            updated_at TEXT DEFAULT (datetime('now', 'localtime'))
+        );
+
+        -- 错题本:做错自动加入,在错题重练里做对后划掉
+        CREATE TABLE IF NOT EXISTS grammar_book (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            item_id TEXT NOT NULL UNIQUE,
+            added_at TEXT DEFAULT (datetime('now', 'localtime'))
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_grammar_answers_created ON grammar_answers(created_at);
         """)
 
         # 确保有玩家记录
@@ -376,10 +414,14 @@ def reset_all() -> None:
         c = conn.cursor()
         c.execute("DELETE FROM answers")
         c.execute("DELETE FROM decompose_answers")
+        c.execute("DELETE FROM grammar_answers")
+        c.execute("DELETE FROM grammar_progress")
+        c.execute("DELETE FROM grammar_book")
         c.execute("DELETE FROM daily_log")
         c.execute("UPDATE player_state SET total_coins=0, total_correct=0, "
                   "total_answered=0, best_combo=0, badges='{}', "
-                  "owned_cosmetics='[]', equipped_cosmetics='{}' WHERE id=1")
+                  "owned_cosmetics='[]', equipped_cosmetics='{}', "
+                  "grammar_unlock_all=0 WHERE id=1")
 
 
 # ============== 分解游戏 (chai-kuang) ==============
@@ -453,3 +495,104 @@ def get_compose_correct_count() -> int:
                WHERE question_type = 'compose' AND correct = 1"""
         ).fetchone()
     return row["n"]
+
+
+# ============== 英语三步闯关 (san-bu) ==============
+
+def record_grammar_answers(
+    entries: list[dict[str, Any]],
+    *,
+    book_add: list[str],
+    book_remove: list[str],
+) -> None:
+    """记录若干个空的答题,写共享 daily_log,并增删错题本。一个连接里完成。
+
+    entries 每项: item_id, stage_id, mode, user_answer, correct,
+    perfect, pred_misses, cat_misses, elapsed_ms。
+    每个空在 daily_log 里算一道题。
+    """
+    if not entries:
+        return
+    today = today_str()
+    n_correct = sum(1 for e in entries if e["correct"])
+    with get_conn() as conn:
+        c = conn.cursor()
+        c.executemany(
+            """INSERT INTO grammar_answers
+               (item_id, stage_id, mode, user_answer, correct, perfect,
+                pred_misses, cat_misses, elapsed_ms)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            [
+                (e["item_id"], e["stage_id"], e["mode"], e["user_answer"],
+                 int(e["correct"]), int(e["perfect"]), e["pred_misses"],
+                 e["cat_misses"], e["elapsed_ms"])
+                for e in entries
+            ],
+        )
+        c.execute(
+            """INSERT INTO daily_log (date, questions_done, correct_count)
+               VALUES (?, ?, ?)
+               ON CONFLICT(date) DO UPDATE SET
+                 questions_done = questions_done + ?,
+                 correct_count = correct_count + ?""",
+            (today, len(entries), n_correct, len(entries), n_correct),
+        )
+        c.executemany(
+            "INSERT OR IGNORE INTO grammar_book (item_id) VALUES (?)",
+            [(i,) for i in book_add],
+        )
+        c.executemany(
+            "DELETE FROM grammar_book WHERE item_id = ?",
+            [(i,) for i in book_remove],
+        )
+
+
+def get_grammar_book() -> list[str]:
+    """错题本里的空,按加入顺序。"""
+    with get_conn() as conn:
+        rows = conn.execute("SELECT item_id FROM grammar_book ORDER BY id").fetchall()
+    return [r["item_id"] for r in rows]
+
+
+def record_grammar_stage(stage_id: str, *, correct: int, total: int, passed: bool) -> dict:
+    """记一次整关成绩:最好成绩取最大值,过关一次就一直算过关。返回该关最新记录。"""
+    with get_conn() as conn:
+        c = conn.cursor()
+        c.execute(
+            """INSERT INTO grammar_progress (stage_id, best, total, passed)
+               VALUES (?, ?, ?, ?)
+               ON CONFLICT(stage_id) DO UPDATE SET
+                 best = MAX(best, excluded.best),
+                 total = excluded.total,
+                 passed = MAX(passed, excluded.passed),
+                 updated_at = datetime('now', 'localtime')""",
+            (stage_id, correct, total, int(passed)),
+        )
+        row = c.execute(
+            "SELECT best, total, passed FROM grammar_progress WHERE stage_id = ?",
+            (stage_id,),
+        ).fetchone()
+    return {"best": row["best"], "total": row["total"], "passed": bool(row["passed"])}
+
+
+def get_grammar_progress() -> dict[str, dict]:
+    """所有打过的关: {stage_id: {best, total, passed}}。没打过的关不在里面。"""
+    with get_conn() as conn:
+        rows = conn.execute("SELECT stage_id, best, total, passed FROM grammar_progress").fetchall()
+    return {
+        r["stage_id"]: {"best": r["best"], "total": r["total"], "passed": bool(r["passed"])}
+        for r in rows
+    }
+
+
+def get_grammar_unlock_all() -> bool:
+    with get_conn() as conn:
+        row = conn.execute("SELECT grammar_unlock_all FROM player_state WHERE id = 1").fetchone()
+    return bool(row["grammar_unlock_all"]) if row else False
+
+
+def set_grammar_unlock_all(enabled: bool) -> None:
+    with get_conn() as conn:
+        conn.execute(
+            "UPDATE player_state SET grammar_unlock_all = ? WHERE id = 1", (int(enabled),)
+        )

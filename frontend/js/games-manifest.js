@@ -20,11 +20,11 @@ window.Games = [
     enabled: true,
   },
   {
-    id: 'placeholder-2',
-    name: '敬请期待',
-    icon: '🔒',
-    color: 'gray',
-    module: null,
-    enabled: false,
+    id: 'san-bu',
+    name: '英语三步闯关',
+    icon: '📝',
+    color: 'diamond',
+    module: 'SanBu',
+    enabled: true,
   },
 ];

@@ -5,7 +5,8 @@
  * 创建 DOM 元素的简易封装
  * @param {string} tag
  * @param {object|null} attrs - {class, onclick, html, style, id, ...}
- * @param {string|Element|Element[]|null} children
+ * @param {string|Element|Array<string|Element>|null} children
+ *   数组里可以混放元素和文字;假值 (null/false/'') 跳过
  */
 function el(tag, attrs, children) {
   const e = document.createElement(tag);
@@ -21,7 +22,7 @@ function el(tag, attrs, children) {
   }
   if (children != null) {
     if (typeof children === 'string') e.textContent = children;
-    else if (Array.isArray(children)) children.forEach(c => c && e.appendChild(c));
+    else if (Array.isArray(children)) children.forEach(c => { if (c) e.append(c); });
     else e.appendChild(children);
   }
   return e;

@@ -4,6 +4,8 @@
 """
 from __future__ import annotations
 
+from typing import Annotated
+
 from pydantic import BaseModel, Field
 
 
@@ -101,3 +103,138 @@ class EquipCosmeticRequest(BaseModel):
 
 class BuyCosmeticRequest(BaseModel):
     cosmetic_id: str
+
+
+# ============== 英语三步闯关 (san-bu) ==============
+
+class GrammarCategory(BaseModel):
+    key: str
+    name: str
+    short: str          # 空格上方的小标签,如 "n."
+    desc: str
+
+
+class GrammarItem(BaseModel):
+    """题库里的一个空。"""
+    id: str             # 如 "1A-0"
+    stage_id: str
+    sentence: str       # {} 是空格,后面的 (xxx) 是提示词
+    predicates: list[str]   # 已有谓语 (小写);空表示空格本身就是谓语
+    category: str
+    answer: str
+    tag: int            # 考点,见 GrammarBank.tags
+    clue: str           # 第二步的位置线索
+    why: str            # 解析
+
+
+class GrammarStage(BaseModel):
+    id: str
+    index: int
+    group: str
+    name: str
+    label: str          # 关卡页按钮上的名字
+    kind: str           # "drill" 单句三步 / "passage" 短文
+    hints: bool         # 第三步是否给规则提示
+    time_limit: int     # 秒,0 = 不限时 (只对短文有意义)
+    title: str | None
+    paragraphs: list[str]   # 短文原文,{n} 是第 n 个空
+    max_wrong: int
+    items: list[GrammarItem]
+
+
+class GrammarGroup(BaseModel):
+    name: str
+    desc: str
+
+
+class GrammarBank(BaseModel):
+    categories: list[GrammarCategory]
+    tags: dict[int, str]
+    rules: dict[int, str]
+    groups: list[GrammarGroup]
+    stages: list[GrammarStage]
+
+
+class GrammarStageProgress(BaseModel):
+    attempted: bool
+    best: int
+    total: int
+    passed: bool
+    unlocked: bool
+
+
+class GrammarProgress(BaseModel):
+    stages: dict[str, GrammarStageProgress]
+    book: list[str]     # 错题本里的空 id,按加入顺序
+    passed_count: int
+    unlock_all: bool
+
+
+class GrammarAnswerSubmit(BaseModel):
+    """单句三步里提交第三步的答案。
+
+    mode:
+      'drill'  - 正常闯关:做错加入错题本
+      'book'   - 错题重练:做对从错题本划掉,做错留着
+      'review' - 短文交卷后的三步复盘:不改错题本
+    """
+    item_id: str = Field(..., max_length=16)
+    user_answer: str = Field(..., max_length=60)
+    mode: str = Field(..., pattern="^(drill|book|review)$")
+    pred_misses: int = Field(0, ge=0)
+    cat_misses: int = Field(0, ge=0)
+    elapsed_ms: int = Field(..., ge=0)
+
+
+class GrammarAnswerResult(BaseModel):
+    correct: bool
+    expected: str
+    perfect: bool       # 答对,而且前两步也一次做对
+    book_count: int
+    today_done: int
+    daily_target_reached: bool
+
+
+class GrammarStageFinish(BaseModel):
+    """单句关做完一整关后提交成绩。"""
+    stage_id: str = Field(..., max_length=8)
+    correct_count: int = Field(..., ge=0)
+
+
+class GrammarStageResult(BaseModel):
+    passed: bool
+    max_wrong: int
+    best: int
+    total: int
+    next_stage_id: str | None   # 过关后才有
+
+
+class GrammarPassageSubmit(BaseModel):
+    """短文关交卷:按空的顺序给出所有答案,没填的给空串。"""
+    stage_id: str = Field(..., max_length=8)
+    answers: list[Annotated[str, Field(max_length=60)]] = Field(..., max_length=30)
+    elapsed_ms: int = Field(..., ge=0)
+
+
+class GrammarBlankResult(BaseModel):
+    item_id: str
+    correct: bool
+    expected: str
+
+
+class GrammarPassageResult(BaseModel):
+    results: list[GrammarBlankResult]
+    correct_count: int
+    total: int
+    passed: bool
+    max_wrong: int
+    time_limit: int
+    over_time: bool
+    book_count: int
+    today_done: int
+    daily_target_reached: bool
+    next_stage_id: str | None
+
+
+class GrammarUnlockAllRequest(BaseModel):
+    enabled: bool

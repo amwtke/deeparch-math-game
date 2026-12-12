@@ -42,7 +42,7 @@
 
     // 右侧:原有标题 + 游戏网格 + 家长链接
     const right = el('div', { class: 'platform-home-right' });
-    right.appendChild(el('div', { class: 'platform-title' }, '⛏ 数学历险 ⛏'));
+    right.appendChild(el('div', { class: 'platform-title' }, '⛏ 学习历险 ⛏'));
     right.appendChild(el('div', { class: 'platform-subtitle' }, '挑一个游戏开始冒险'));
     const grid = el('div', { class: 'game-grid' });
     (window.Games || []).forEach(g => {

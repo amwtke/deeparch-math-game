@@ -23,6 +23,14 @@ const Api = {
   getState: () => apiGet('/api/state'),
   submitAnswer: (payload) => apiPost('/api/answer', payload),
   submitDecomposeAnswer: (payload) => apiPost('/api/decompose/answer', payload),
+
+  // 英语三步闯关 (san-bu)
+  getGrammarBank: () => apiGet('/api/grammar/bank'),
+  getGrammarProgress: () => apiGet('/api/grammar/progress'),
+  submitGrammarAnswer: (payload) => apiPost('/api/grammar/answer', payload),
+  finishGrammarStage: (payload) => apiPost('/api/grammar/stage', payload),
+  submitGrammarPassage: (payload) => apiPost('/api/grammar/passage', payload),
+  setGrammarUnlockAll: (enabled) => apiPost('/api/grammar/unlock-all', { enabled }),
   getStats: (days = 30) => apiGet(`/api/stats?days=${days}`),
   reset: () => apiPost('/api/reset'),
 
