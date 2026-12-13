@@ -135,6 +135,7 @@ class GrammarStage(BaseModel):
     label: str          # 关卡页按钮上的名字
     kind: str           # "drill" 单句三步 / "passage" 短文
     hints: bool         # 第三步是否给规则提示
+    open: bool          # 试卷专练:不参加解锁链,一直开着
     time_limit: int     # 秒,0 = 不限时 (只对短文有意义)
     title: str | None
     paragraphs: list[str]   # 短文原文,{n} 是第 n 个空
@@ -238,3 +239,80 @@ class GrammarPassageResult(BaseModel):
 
 class GrammarUnlockAllRequest(BaseModel):
     enabled: bool
+
+
+# ============== 英语阅读闯关 (yue-du) ==============
+
+class ReadingQuestion(BaseModel):
+    """一道题。read 关是四选一的阅读题,gap 关是七选五的一个空。"""
+    id: str             # 如 "R5A-0"
+    stage_id: str
+    stem: str           # 题干 (gap 关为空串)
+    options: list[str]  # 四个选项 (gap 关为空,选项在关卡的 options 里)
+    answer: str         # 正确选项的字母
+    skill: str          # 考点,见 ReadingBank.skills
+    evidence: list[int] # read: 证据句的编号 (全文句子从 0 数)
+    links: list[str]    # gap: 空格所在段落里的关联词 (小写)
+    hint: str           # 第一步点错时的提示
+    why: str            # 解析
+
+
+class ReadingStage(BaseModel):
+    id: str
+    index: int
+    group: str
+    name: str
+    kind: str           # "read" 阅读理解 / "gap" 七选五
+    title: str | None
+    paragraphs: list[list[str]]  # 每段一个句子列表;gap 关里 "{n}" 是第 n 个空
+    options: list[str]  # gap: 七个备选句子,依次是 A~G
+    max_wrong: int
+    questions: list[ReadingQuestion]
+
+
+class ReadingBank(BaseModel):
+    skills: dict[str, str]
+    groups: list[GrammarGroup]
+    stages: list[ReadingStage]
+
+
+class ReadingStageProgress(BaseModel):
+    attempted: bool
+    best: int
+    total: int
+    passed: bool
+
+
+class ReadingProgress(BaseModel):
+    stages: dict[str, ReadingStageProgress]
+    passed_count: int
+
+
+class ReadingAnswerSubmit(BaseModel):
+    """提交第二步选的答案。mode: 'stage' 正常闯关 / 'redo' 结算页的错题重做。"""
+    question_id: str = Field(..., max_length=16)
+    choice: str = Field(..., pattern="^[A-Ga-g]$")
+    mode: str = Field(..., pattern="^(stage|redo)$")
+    clue_misses: int = Field(0, ge=0)
+    elapsed_ms: int = Field(..., ge=0)
+
+
+class ReadingAnswerResult(BaseModel):
+    correct: bool
+    expected: str       # 正确选项的字母
+    perfect: bool       # 答对,而且第一步找线索也一次做对
+    today_done: int
+    daily_target_reached: bool
+
+
+class ReadingStageFinish(BaseModel):
+    stage_id: str = Field(..., max_length=8)
+    correct_count: int = Field(..., ge=0)
+
+
+class ReadingStageResult(BaseModel):
+    passed: bool
+    max_wrong: int
+    best: int
+    total: int
+    next_stage_id: str | None   # 过关后才有

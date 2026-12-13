@@ -21,6 +21,7 @@ CATEGORIES = [
     ("nf", "to do / doing / 原形", "to do · -ing", "句子已经有谓语"),
     ("pron", "代词", "pron.", "my、yours、it"),
     ("w", "冠词或介词", "小词", "a、an、the、up"),
+    ("conj", "连词", "conj.", "and、but、so、because"),
 ]
 CATEGORY_KEYS = {c[0] for c in CATEGORIES}
 
@@ -33,6 +34,7 @@ TAGS = {
     5: "一句一个谓语",
     6: "it 作形式主语",
     7: "小词与搭配",
+    8: "连词",
 }
 RULES = {
     1: "后面有名词，用 my、your 这一类；后面没有名词，用 mine、yours 这一类。",
@@ -43,6 +45,8 @@ RULES = {
        "can、let's 后面用原形。",
     6: "is 前面缺主语，后面是“形容词 + to do”，填 it。",
     7: "想一想固定搭配，或者冠词 a、an、the。",
+    8: "看前后两句话的关系：先原因后结果用 so，先结果后原因用 because，"
+       "意思相反用 but，并列用 and。",
 }
 
 NOPRED = "句子里没有别的动词，这个空就是谓语。"
@@ -50,7 +54,7 @@ NOPRED = "句子里没有别的动词，这个空就是谓语。"
 # ============== 题目 ==============
 # 每个空: (句子, 已有谓语 '|' 分隔 (空串表示空格就是谓语), 词性, 答案, 考点, 位置线索, 解析)
 # 句子里的 {} 是空格,紧跟的 (xxx) 是提示词。
-# 短文关 (3 / 4A / 4B) 这里的句子用于"三步复盘"和错题本,短文原文见 STAGES 的 paragraphs。
+# 短文关 (3 / 4A / 4B / U5C) 这里的句子用于"三步复盘"和错题本,短文原文见 STAGES 的 paragraphs。
 _ROWS: dict[str, list[tuple[str, str, str, str, int, str, str]]] = {
     "1A": [
         ("This is {} (I) English book.", "is", "pron", "my", 1,
@@ -265,17 +269,89 @@ _ROWS: dict[str, list[tuple[str, str, str, str, int, str, str]]] = {
         ("I think {} is relaxing to draw with my friends.", "is", "pron", "it", 6,
          "is 的前面缺主语，而且没有提示词，要代词。", "it 作形式主语，后面是 relaxing to draw。"),
     ],
+
+    # ---- 试卷专练:七年级上册第五单元测试卷。每个空对应卷子上错过的一个考点 ----
+    "U5A": [
+        ("Monica is good {} singing.", "is", "w", "at", 7,
+         "空格在 good 的后面、singing 的前面，句子不缺主语，填小词。",
+         "be good at 是“擅长”，后面接名词或 doing。"),
+        ("Our teacher is good {} children.", "is", "w", "with", 7,
+         "空格在 good 的后面、名词 children 的前面，填小词。",
+         "be good with sb. 是“善于和某人相处”。"),
+        ("Sport is good {} our health.", "is", "w", "for", 7,
+         "空格在 good 的后面、our health 的前面，填小词。",
+         "be good for 是“对……有好处”。"),
+        ("Cathy likes to share food {} her good friends.", "likes", "w", "with", 7,
+         "空格在名词 food 的后面、her good friends 的前面，填小词。",
+         "share sth. with sb. 是“和某人分享某物”。"),
+        ("We act {} the stories in English class.", "act", "w", "out", 7,
+         "空格紧跟在动词 act 的后面，句子不缺主语，填小词。",
+         "act out 是“表演出来”。别和 work out（算出、解决）、find out（查明）弄混。"),
+        ("Mike wants to learn to cook, {} he buys a book about cooking.", "wants|buys", "conj",
+         "so", 8, "空格的前面和后面各有一句完整的话，要用连词把它们连起来。",
+         "想学做饭是原因，买书是结果。先原因后结果，用 so（所以）。"),
+        ("Helen joins the reading club {} she loves reading books.", "joins|loves", "conj",
+         "because", 8, "空格的前面和后面各有一句完整的话，要用连词把它们连起来。",
+         "爱看书是原因。先说结果、再说原因，用 because（因为）。"),
+    ],
+    "U5B": [
+        ("Cats and pandas are good at {} (climb) trees.", "are", "nf", "climbing", 5,
+         "句子已经有谓语 are，空格在介词 at 的后面。",
+         "be good at doing sth.，介词后面用 doing，填 climbing。"),
+        ("Frank is {} (interest) in science.", "is", "adj", "interested", 3,
+         "空格在 is 的后面，说的是 Frank。",
+         "说人的感受用 -ed：be interested in。拼写是 interest 加 ed。"),
+        ("I think it is {} (interest) to sing with my friends.", "is", "adj", "interesting", 3,
+         "空格在 it is 的后面，说的是“和朋友一起唱歌”这件事。", "说事情用 -ing：interesting。"),
+        ("That {} (sound) good.", "", "v", "sounds", 4,
+         NOPRED, "主语 That 是单数，用三单 sounds。That sounds good. 用来同意别人的建议。"),
+        ("He {} (change) his mind so often.", "", "v", "changes", 4,
+         NOPRED, "主语 He 是第三人称单数，用 changes。change one's mind 是“改变主意”。"),
+        ("Monica's parents want her {} (join) the chess club.", "want", "nf", "to join", 5,
+         "句子已经有谓语 want，join 不能再当谓语。", "want sb. to do sth.，填 to join。"),
+        ("Our school {} (live) is very interesting.", "is", "n", "life", 2,
+         "空格在 Our school 的后面、谓语 is 的前面，是主语，要名词。",
+         "live 是动词“生活”，名词是 life。school life 是“学校生活”。"),
+    ],
+    "U5C": [
+        ("Monica's parents want her {} (join) the chess club.", "want", "nf", "to join", 5,
+         "句子已经有谓语 want，join 不能再当谓语。", "want sb. to do sth.，填 to join。"),
+        ("Monica doesn't look {} (happy).", "doesn't|look", "adj", "happy", 2,
+         "look 是系动词“看起来”，后面说的是 Monica 的状态。",
+         "系动词 look 后面用形容词，happy 不用变。"),
+        ("Tell us {} (you) problem.", "tell", "pron", "your", 1,
+         "空格在名词 problem 的前面。", "后面有名词，用 your。"),
+        ("I know you like chess, {} I am not happy when I play it.", "know|like|am|play", "conj",
+         "but", 8, "空格的前面和后面各有一句完整的话，要用连词把它们连起来。",
+         "你们喜欢象棋，我下棋却不开心，前后意思相反，用 but（但是）。"),
+        ("I want to join the music club because I am good {} singing.", "want|am", "w", "at", 7,
+         "空格在 good 的后面、singing 的前面，句子不缺主语，填小词。",
+         "be good at 是“擅长”，后面接名词或 doing。"),
+        ("{} (I) friends are in the music club, too.", "are", "pron", "My", 1,
+         "空格在名词 friends 的前面。", "后面有名词，用 my；句首要大写。"),
+        ("I think it is {} (interest) to sing with them.", "is", "adj", "interesting", 3,
+         "空格在 it is 的后面，说的是“和朋友一起唱歌”这件事。", "说事情用 -ing：interesting。"),
+        ("It is your {} (live).", "is", "n", "life", 2,
+         "空格在 your 的后面，要名词。", "live 是动词“生活”，名词是 life。"),
+        ("We want you {} (be) happy.", "want", "nf", "to be", 5,
+         "句子已经有谓语 want，be 不能再当谓语。", "want sb. to do sth.，填 to be。"),
+        ("Now Monica {} (sing) in the music club every Tuesday.", "", "v", "sings", 4,
+         NOPRED, "主语 Monica 是第三人称单数，every Tuesday 提示一般现在时，用 sings。"),
+    ],
 }
 
 # ============== 关卡 ==============
+# 顺序即关卡页上的显示顺序。试卷专练放最上面,孩子一进来就能看到。
 GROUPS = [
+    ("试卷专练", "第五单元测试卷里错过的考点，不用解锁"),
     ("第一关", "单句，每组一个考点，带规则提示"),
     ("第二关", "单句，考点混在一起，没有提示"),
     ("第三关", "短文入门，先填完再批改"),
     ("第四关", "考试难度短文，限时 8 分钟"),
 ]
 
-# 顺序即解锁顺序。hints=True 表示第三步显示规则提示 (单句关只有第一关有)。
+# 顺序即解锁顺序。hints=True 表示第三步显示规则提示 (单句关只有第一关和试卷专练有)。
+# open=True 的关 (试卷专练) 不参加解锁链:一直开着,也不挡后面的关。
 # 有 paragraphs 的是短文关:{n} 是第 n 个空,对应 _ROWS 里同一关的第 n 行。
 _STAGES: list[dict[str, Any]] = [
     {"id": "1A", "group": "第一关", "name": "A 组 物主代词", "hints": True},
@@ -324,6 +400,24 @@ _STAGES: list[dict[str, Any]] = [
         "every Friday. I think {10} is relaxing to draw with my friends.”",
         "Li Hua thinks the art club is amazing. She wants more students to know about it.",
     ]},
+    {"id": "U5A", "group": "试卷专练", "name": "第五单元 ① 搭配和连词", "hints": True,
+     "open": True},
+    {"id": "U5B", "group": "试卷专练", "name": "第五单元 ② 动词和形容词", "hints": True,
+     "open": True},
+    {"id": "U5C", "group": "试卷专练", "name": "第五单元 ③ 短文", "open": True,
+     "label": "第五单元 ③ 短文 选社团", "time_limit": 0,
+     "title": "Monica and the Music Club", "paragraphs": [
+        "It is the new school year. Monica's parents want her {1} (join) the chess club. "
+        "But at breakfast, Monica doesn't look {2} (happy).",
+        "“Dad, is it important to be happy?” she asks. “Yes,” says Mr Black. “Tell us {3} "
+        "(you) problem.”",
+        "Monica says, “I know you like chess, {4} I am not happy when I play it. I want to "
+        "join the music club because I am good {5} singing. {6} (I) friends are in the music "
+        "club, too. I think it is {7} (interest) to sing with them.”",
+        "Mr Black smiles. “Dear, join the club you like. It is your {8} (live). We want you "
+        "{9} (be) happy.” Now Monica {10} (sing) in the music club every Tuesday. She is "
+        "very happy.",
+    ]},
 ]
 
 
@@ -362,6 +456,7 @@ def _build() -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]], dict[str,
             "label": meta.get("label", meta["name"]),
             "kind": "passage" if paragraphs else "drill",
             "hints": meta.get("hints", False),
+            "open": meta.get("open", False),
             "time_limit": meta.get("time_limit", 0),
             "title": meta.get("title"),
             "paragraphs": paragraphs,
@@ -404,11 +499,16 @@ def is_correct(item_id: str, user_answer: str) -> bool:
 
 
 def next_stage_id(stage_id: str) -> str | None:
-    idx = STAGE_MAP[stage_id]["index"]
-    return STAGES[idx + 1]["id"] if idx + 1 < len(STAGES) else None
+    """同一条线上的下一关:闯关线接闯关线,试卷专练接试卷专练。"""
+    st = STAGE_MAP[stage_id]
+    later = [s for s in STAGES[st["index"] + 1:] if s["open"] == st["open"]]
+    return later[0]["id"] if later else None
 
 
 def unlocked(stage_id: str, passed: set[str], unlock_all: bool) -> bool:
-    """第一关永远开;其余要上一关过关,或家长开了"全部解锁"。"""
-    idx = STAGE_MAP[stage_id]["index"]
-    return unlock_all or idx == 0 or STAGES[idx - 1]["id"] in passed
+    """试卷专练 (open) 和第一关永远开;其余要闯关线的上一关过关,或家长开了"全部解锁"。"""
+    st = STAGE_MAP[stage_id]
+    if unlock_all or st["open"]:
+        return True
+    earlier = [s for s in STAGES[:st["index"]] if not s["open"]]
+    return not earlier or earlier[-1]["id"] in passed

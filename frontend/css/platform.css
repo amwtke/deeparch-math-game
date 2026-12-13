@@ -115,6 +115,15 @@
   text-shadow: 2px 2px 0 #01579B;
 }
 
+.game-card.emerald {
+  background: var(--emerald);
+  border-top-color: #80CBC4;
+  border-left-color: #80CBC4;
+  border-right-color: var(--emerald-dark);
+  border-bottom-color: var(--emerald-dark);
+  text-shadow: 2px 2px 0 var(--emerald-dark);
+}
+
 .game-card.orange {
   background: var(--gold, #FFA000);
   border-top-color: #FFD54F;

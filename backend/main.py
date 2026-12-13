@@ -43,15 +43,20 @@ app.add_middleware(
 app.include_router(api_router)
 
 
-# 显式路由 / 和 /dashboard,确保返回 HTML 文件
+# 显式路由 / 和 /dashboard,确保返回 HTML 文件。
+# 和静态资源一样不让浏览器缓存:否则加了新游戏后,平板拿到新的 games-manifest.js
+# 却还用着旧的 index.html (里面没有新游戏的 <script>),点进去就是"模块不存在"。
+_NO_STORE = {"Cache-Control": "no-store"}
+
+
 @app.get("/")
 def index():
-    return FileResponse(FRONTEND_DIR / "index.html")
+    return FileResponse(FRONTEND_DIR / "index.html", headers=_NO_STORE)
 
 
 @app.get("/dashboard")
 def dashboard():
-    return FileResponse(FRONTEND_DIR / "dashboard.html")
+    return FileResponse(FRONTEND_DIR / "dashboard.html", headers=_NO_STORE)
 
 
 # 静态资源 (CSS / JS / 游戏)。挂在最后,/css/* /js/* /games/* 走这里。

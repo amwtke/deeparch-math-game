@@ -31,6 +31,13 @@ const Api = {
   finishGrammarStage: (payload) => apiPost('/api/grammar/stage', payload),
   submitGrammarPassage: (payload) => apiPost('/api/grammar/passage', payload),
   setGrammarUnlockAll: (enabled) => apiPost('/api/grammar/unlock-all', { enabled }),
+
+  // 英语阅读闯关 (yue-du)
+  getReadingBank: () => apiGet('/api/reading/bank'),
+  getReadingProgress: () => apiGet('/api/reading/progress'),
+  submitReadingAnswer: (payload) => apiPost('/api/reading/answer', payload),
+  finishReadingStage: (payload) => apiPost('/api/reading/stage', payload),
+
   getStats: (days = 30) => apiGet(`/api/stats?days=${days}`),
   reset: () => apiPost('/api/reset'),
 

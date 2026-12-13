@@ -59,7 +59,8 @@ def test_passage_blanks_match_items():
 def test_stage_sizes_and_pass_rule():
     sizes = {st["id"]: len(st["items"]) for st in grammar.STAGES}
     assert sizes == {"1A": 6, "1B": 5, "1C": 7, "1D": 7, "1E": 5, "1F": 6, "1G": 5,
-                     "2A": 10, "2B": 10, "3": 10, "4A": 10, "4B": 10}
+                     "2A": 10, "2B": 10, "3": 10, "4A": 10, "4B": 10,
+                     "U5A": 7, "U5B": 7, "U5C": 10}
     assert grammar.max_wrong(5) == 1 and grammar.max_wrong(7) == 1
     assert grammar.max_wrong(10) == 2
 
@@ -74,8 +75,12 @@ def test_bank_endpoint(client):
     r = client.get("/api/grammar/bank")
     assert r.status_code == 200
     data = r.json()
-    assert [c["key"] for c in data["categories"]] == ["n", "adj", "adv", "v", "nf", "pron", "w"]
-    assert len(data["stages"]) == 12
+    assert [c["key"] for c in data["categories"]] == ["n", "adj", "adv", "v", "nf", "pron", "w", "conj"]
+    assert len(data["stages"]) == 15
+    assert data["groups"][0]["name"] == "试卷专练"      # 显示在关卡页最上面
+    assert [s["id"] for s in data["stages"] if s["open"]] == ["U5A", "U5B", "U5C"]
+    assert data["stages"][14]["kind"] == "passage" and data["stages"][14]["time_limit"] == 0
+    assert data["tags"]["8"] == "连词"
     assert data["stages"][0]["kind"] == "drill" and data["stages"][0]["hints"] is True
     assert data["stages"][7]["hints"] is False                 # 第二关没有规则提示
     assert data["stages"][11]["kind"] == "passage"
@@ -131,6 +136,39 @@ def test_unlock_all_toggle(client):
     assert all(s["unlocked"] for s in p["stages"].values())
     p = client.post("/api/grammar/unlock-all", json={"enabled": False}).json()
     assert p["stages"]["4B"]["unlocked"] is False
+
+
+# ============== 试卷专练 (不参加解锁链) ==============
+
+def test_paper_stages_are_always_open(client):
+    p = client.get("/api/grammar/progress").json()
+    assert all(p["stages"][sid]["unlocked"] for sid in ("U5A", "U5B", "U5C"))
+    assert p["stages"]["1B"]["unlocked"] is False       # 闯关线照旧要按顺序
+
+
+def test_paper_track_has_its_own_next_stage(client):
+    r = client.post("/api/grammar/stage", json={"stage_id": "U5A", "correct_count": 7})
+    assert r.json()["passed"] is True and r.json()["next_stage_id"] == "U5B"
+    r = client.post("/api/grammar/stage", json={"stage_id": "U5B", "correct_count": 6})
+    assert r.json()["next_stage_id"] == "U5C"
+    data = client.post("/api/grammar/passage", json={
+        "stage_id": "U5C", "answers": _passage_answers("U5C"), "elapsed_ms": 60_000}).json()
+    assert data["passed"] is True and data["next_stage_id"] is None
+    # 试卷专练过关不会顺带解锁闯关线
+    p = client.get("/api/grammar/progress").json()
+    assert p["passed_count"] == 3 and p["stages"]["1B"]["unlocked"] is False
+
+
+def test_last_main_stage_does_not_lead_into_paper_track(client):
+    data = client.post("/api/grammar/passage", json={
+        "stage_id": "4B", "answers": _passage_answers("4B"), "elapsed_ms": 60_000}).json()
+    assert data["passed"] is True and data["next_stage_id"] is None
+
+
+def test_conjunction_items_are_judged(client):
+    assert _answer(client, "U5A-5", "So")["correct"] is True
+    data = _answer(client, "U5A-5", "and")
+    assert data["correct"] is False and data["expected"] == "so"
 
 
 # ============== 单句答题 ==============

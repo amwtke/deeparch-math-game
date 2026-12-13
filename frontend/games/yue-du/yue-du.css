@@ -1,0 +1,200 @@
+/* === 英语阅读闯关 (yue-du) - 游戏专属样式 ===
+   顶栏、纸张、关卡按钮、反馈条、结算卡直接用 san-bu.css 的 sb- 类 (根节点是 .sb-root.yd-root),
+   这里只放阅读游戏新增的东西,都用 yd- 前缀:短文、可点的句子和词、七选五的空、选项。 */
+
+/* 做题页比别的页宽:平板横屏时短文在左、题目在右 */
+.yd-wide { max-width: 1180px; }
+.yd-play {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.yd-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.yd-trail { grid-template-columns: repeat(2, 1fr); }
+
+/* === 短文 === */
+/* 竖屏时短文只占半屏、自己滚动,题目一直看得见 */
+.yd-psg {
+  position: relative;   /* 句子的 offsetTop 以它为准,见 game.js 的 reveal() */
+  max-height: 44vh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 14px 16px 16px;
+  font-family: var(--sb-en);
+  font-size: clamp(21px, 2.5vw, 24px);
+  line-height: 1.6;
+}
+.yd-psg h3 {
+  font-size: 1.2em;
+  font-weight: normal;
+  text-align: center;
+  color: var(--grass-dark);
+}
+.yd-psg p { text-indent: 1.5em; }
+.yd-psg p + p { margin-top: 0.35em; }
+.yd-u {
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 4px;
+  color: var(--redstone-dark);
+}
+
+/* 阅读理解第一步:句子可点,草绿色虚线提示 */
+.yd-s {
+  padding: 1px 0;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.yd-pick .yd-s {
+  cursor: pointer;
+  border-bottom: 3px dashed var(--grass);
+}
+.yd-pick .yd-s:hover { background: var(--grass-light); }
+
+/* 线索 (证据句 / 关联词):金块色 */
+.yd-ev, .yd-psg .sb-w.yd-ev {
+  background: #FFE66D;
+  border-bottom: 3px solid var(--gold-dark);
+}
+/* 点错:闪一下红石色 */
+.yd-no { animation: ydNo 0.6s steps(4); }
+@keyframes ydNo {
+  from { background: #EF9A9A; }
+  to { background: transparent; }
+}
+
+/* 七选五:当前空所在的那一段 */
+.yd-here {
+  background: rgba(79, 195, 247, 0.16);
+  box-shadow: -6px 0 0 var(--diamond);
+}
+/* san-bu 给所有 button 设了中文字体;短文里可点的词要和别的句子同一个字体 */
+.sb-root .yd-psg .sb-w { padding: 0 0.08em; font-family: var(--sb-en); line-height: 1.3; }
+.yd-slot {
+  padding: 1px 0.3em;
+  text-indent: 0;
+  color: var(--sb-pen);
+  background: var(--sb-slot);
+  border-bottom: 3px solid #585858;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+/* 还没填的空:固定宽度的格子,整个一起换行 */
+.yd-slot:not(.done) { display: inline-block; min-width: 5.5em; line-height: 1.3; }
+.yd-slot.cur {
+  background: #FFF9C4;
+  border-bottom-color: var(--gold-dark);
+  box-shadow: 0 0 0 3px var(--gold);
+}
+.yd-slot.done { background: #E8F5E9; border-bottom-color: var(--grass-dark); }
+.yd-slot .sb-num { margin-left: 0; margin-right: 0.5em; }
+
+/* === 题干和选项 === */
+.yd-stem {
+  font-family: var(--sb-en);
+  font-size: 24px;
+  line-height: 1.35;
+  white-space: pre-line;
+  color: var(--sb-ink);
+}
+.yd-stem-gap { font-family: inherit; font-size: 20px; }
+
+.yd-opts { display: grid; gap: 8px; }
+.sb-root .yd-opt {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 6px 12px;
+  text-align: left;
+  font-family: var(--sb-en);
+  font-size: 23px;
+  line-height: 1.25;
+  color: white;
+  background: #0288D1;
+  border: none;
+  border-top: 4px solid #4FC3F7;
+  border-left: 4px solid #4FC3F7;
+  border-right: 4px solid #01579B;
+  border-bottom: 4px solid #01579B;
+  text-shadow: 1px 1px 0 #01579B;
+  cursor: pointer;
+}
+.yd-opt:active:not(:disabled) { transform: translate(2px, 2px); }
+.yd-opt:disabled { cursor: default; opacity: 1; }
+.yd-opt b {
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Press Start 2P', monospace;
+  font-size: 14px;
+  font-weight: normal;
+  color: var(--sb-ink);
+  background: white;
+  text-shadow: none;
+}
+/* 七选五有七个选项,排紧一点 */
+.yd-opts-gap { gap: 6px; }
+.sb-root .yd-opts-gap .yd-opt { min-height: 46px; padding: 4px 10px; font-size: 21px; line-height: 1.15; }
+.yd-opts-gap .yd-opt b { width: 28px; height: 28px; font-size: 12px; }
+
+.yd-fb:empty { display: none; }
+/* 关卡名比三步闯关长,按钮放宽一点,一行放得下 */
+.yd-root .sb-stages { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+
+/* 只让看、不能点 (第一步,以及第三步里没被选的) */
+.sb-root .yd-opt.view {
+  min-height: 0;
+  color: var(--sb-ink);
+  background: transparent;
+  border: 2px solid rgba(0, 0, 0, 0.18);
+  text-shadow: none;
+}
+.yd-opt.view b { color: white; background: var(--stone); }
+/* 七选五里别的空已经用掉的选项 */
+.sb-root .yd-opt.used {
+  min-height: 0;
+  color: #9E9E9E;
+  background: transparent;
+  border: 2px dashed rgba(0, 0, 0, 0.18);
+  text-shadow: none;
+  text-decoration: line-through;
+}
+.yd-opt.used b { color: white; background: #BDBDBD; }
+.sb-root .yd-opt.right {
+  background: var(--grass);
+  border-top-color: var(--grass-light);
+  border-left-color: var(--grass-light);
+  border-right-color: var(--grass-dark);
+  border-bottom-color: var(--grass-dark);
+  text-shadow: 1px 1px 0 var(--grass-dark);
+}
+.sb-root .yd-opt.wrong {
+  background: var(--redstone);
+  border-top-color: #EF9A9A;
+  border-left-color: #EF9A9A;
+  border-right-color: var(--redstone-dark);
+  border-bottom-color: var(--redstone-dark);
+  text-shadow: 1px 1px 0 var(--redstone-dark);
+  text-decoration: line-through;
+}
+
+.yd-tell { margin-left: 0; font-size: 16px; }
+.yd-wl-q { font-size: 15px; color: var(--sb-soft); }
+
+/* 平板横屏 / 电脑:短文在左,题目在右,短文占满屏幕高度 */
+@media (min-width: 900px) {
+  .yd-play {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    align-items: start;
+  }
+  .yd-psg { max-height: calc(100vh - 200px); }
+}

@@ -144,6 +144,31 @@ def init_db() -> None:
         );
 
         CREATE INDEX IF NOT EXISTS idx_grammar_answers_created ON grammar_answers(created_at);
+
+        -- 英语阅读闯关 (yue-du):每道题一行
+        CREATE TABLE IF NOT EXISTS reading_answers (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            question_id TEXT NOT NULL,      -- 题库里的题,如 'R5A-0'
+            stage_id TEXT NOT NULL,
+            mode TEXT NOT NULL,             -- stage 正常闯关 / redo 错题重做
+            choice TEXT,                    -- 选的字母
+            correct INTEGER NOT NULL,
+            perfect INTEGER DEFAULT 0,      -- 第一步"找线索"也一次做对
+            clue_misses INTEGER DEFAULT 0,  -- 第一步点错几次 (点"告诉我"也算一次)
+            elapsed_ms INTEGER,
+            created_at TEXT DEFAULT (datetime('now', 'localtime'))
+        );
+
+        -- 每关的最好成绩和是否过关 (阅读闯关的关卡都不上锁)
+        CREATE TABLE IF NOT EXISTS reading_progress (
+            stage_id TEXT PRIMARY KEY,
+            best INTEGER DEFAULT 0,
+            total INTEGER NOT NULL,
+            passed INTEGER DEFAULT 0,
+            updated_at TEXT DEFAULT (datetime('now', 'localtime'))
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_reading_answers_created ON reading_answers(created_at);
         """)
 
         # 确保有玩家记录
@@ -417,6 +442,8 @@ def reset_all() -> None:
         c.execute("DELETE FROM grammar_answers")
         c.execute("DELETE FROM grammar_progress")
         c.execute("DELETE FROM grammar_book")
+        c.execute("DELETE FROM reading_answers")
+        c.execute("DELETE FROM reading_progress")
         c.execute("DELETE FROM daily_log")
         c.execute("UPDATE player_state SET total_coins=0, total_correct=0, "
                   "total_answered=0, best_combo=0, badges='{}', "
@@ -554,12 +581,17 @@ def get_grammar_book() -> list[str]:
     return [r["item_id"] for r in rows]
 
 
-def record_grammar_stage(stage_id: str, *, correct: int, total: int, passed: bool) -> dict:
+# 三步闯关和阅读闯关的关卡进度表结构一样,共用下面两个函数。table 只会是这两个常量。
+_PROGRESS_TABLES = ("grammar_progress", "reading_progress")
+
+
+def _record_stage(table: str, stage_id: str, *, correct: int, total: int, passed: bool) -> dict:
     """记一次整关成绩:最好成绩取最大值,过关一次就一直算过关。返回该关最新记录。"""
+    assert table in _PROGRESS_TABLES
     with get_conn() as conn:
         c = conn.cursor()
         c.execute(
-            """INSERT INTO grammar_progress (stage_id, best, total, passed)
+            f"""INSERT INTO {table} (stage_id, best, total, passed)
                VALUES (?, ?, ?, ?)
                ON CONFLICT(stage_id) DO UPDATE SET
                  best = MAX(best, excluded.best),
@@ -569,20 +601,29 @@ def record_grammar_stage(stage_id: str, *, correct: int, total: int, passed: boo
             (stage_id, correct, total, int(passed)),
         )
         row = c.execute(
-            "SELECT best, total, passed FROM grammar_progress WHERE stage_id = ?",
+            f"SELECT best, total, passed FROM {table} WHERE stage_id = ?",
             (stage_id,),
         ).fetchone()
     return {"best": row["best"], "total": row["total"], "passed": bool(row["passed"])}
 
 
-def get_grammar_progress() -> dict[str, dict]:
+def _get_progress(table: str) -> dict[str, dict]:
     """所有打过的关: {stage_id: {best, total, passed}}。没打过的关不在里面。"""
+    assert table in _PROGRESS_TABLES
     with get_conn() as conn:
-        rows = conn.execute("SELECT stage_id, best, total, passed FROM grammar_progress").fetchall()
+        rows = conn.execute(f"SELECT stage_id, best, total, passed FROM {table}").fetchall()
     return {
         r["stage_id"]: {"best": r["best"], "total": r["total"], "passed": bool(r["passed"])}
         for r in rows
     }
+
+
+def record_grammar_stage(stage_id: str, *, correct: int, total: int, passed: bool) -> dict:
+    return _record_stage("grammar_progress", stage_id, correct=correct, total=total, passed=passed)
+
+
+def get_grammar_progress() -> dict[str, dict]:
+    return _get_progress("grammar_progress")
 
 
 def get_grammar_unlock_all() -> bool:
@@ -596,3 +637,45 @@ def set_grammar_unlock_all(enabled: bool) -> None:
         conn.execute(
             "UPDATE player_state SET grammar_unlock_all = ? WHERE id = 1", (int(enabled),)
         )
+
+
+# ============== 英语阅读闯关 (yue-du) ==============
+
+def record_reading_answer(
+    *,
+    question_id: str,
+    stage_id: str,
+    mode: str,
+    choice: str,
+    correct: bool,
+    perfect: bool,
+    clue_misses: int,
+    elapsed_ms: int,
+) -> None:
+    """记录一道阅读题,并写共享 daily_log (每道题算一题)。"""
+    today = today_str()
+    with get_conn() as conn:
+        c = conn.cursor()
+        c.execute(
+            """INSERT INTO reading_answers
+               (question_id, stage_id, mode, choice, correct, perfect, clue_misses, elapsed_ms)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            (question_id, stage_id, mode, choice, int(correct), int(perfect),
+             clue_misses, elapsed_ms),
+        )
+        c.execute(
+            """INSERT INTO daily_log (date, questions_done, correct_count)
+               VALUES (?, 1, ?)
+               ON CONFLICT(date) DO UPDATE SET
+                 questions_done = questions_done + 1,
+                 correct_count = correct_count + ?""",
+            (today, int(correct), int(correct)),
+        )
+
+
+def record_reading_stage(stage_id: str, *, correct: int, total: int, passed: bool) -> dict:
+    return _record_stage("reading_progress", stage_id, correct=correct, total=total, passed=passed)
+
+
+def get_reading_progress() -> dict[str, dict]:
+    return _get_progress("reading_progress")

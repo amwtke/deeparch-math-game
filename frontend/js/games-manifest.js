@@ -27,4 +27,12 @@ window.Games = [
     module: 'SanBu',
     enabled: true,
   },
+  {
+    id: 'yue-du',
+    name: '英语阅读闯关',
+    icon: '🔎',
+    color: 'emerald',
+    module: 'YueDu',
+    enabled: true,
+  },
 ];

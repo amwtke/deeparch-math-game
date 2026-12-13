@@ -237,7 +237,7 @@
     });
 
     wrap.appendChild(el('p', { class: 'sb-fine' }, [
-      '过关标准：5 到 7 个空的关卡最多错 1 个，10 个空的关卡最多错 2 个。过关后解锁下一关。',
+      '过关标准：5 到 7 个空的关卡最多错 1 个，10 个空的关卡最多错 2 个。过关后解锁下一关；试卷专练不用解锁。',
       el('button', { type: 'button', class: 'sb-link', onclick: toggleUnlockAll },
         progress.unlock_all ? '恢复按顺序解锁' : '家长：全部解锁'),
     ]));

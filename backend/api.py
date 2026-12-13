@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException
 
-from . import db, grammar
+from . import db, grammar, reading
 from .cosmetics import COSMETICS
 from .models import (
     AnswerResult, AnswerSubmit, PlayerState, StatsResponse,
@@ -15,6 +15,8 @@ from .models import (
     GrammarAnswerResult, GrammarAnswerSubmit, GrammarBank, GrammarBlankResult,
     GrammarPassageResult, GrammarPassageSubmit, GrammarProgress,
     GrammarStageFinish, GrammarStageProgress, GrammarStageResult, GrammarUnlockAllRequest,
+    ReadingAnswerResult, ReadingAnswerSubmit, ReadingBank, ReadingProgress,
+    ReadingStageFinish, ReadingStageProgress, ReadingStageResult,
 )
 
 router = APIRouter(prefix="/api")
@@ -383,3 +385,77 @@ def set_grammar_unlock_all(payload: GrammarUnlockAllRequest) -> GrammarProgress:
     """家长开关:全部解锁 / 恢复按顺序解锁。已有的过关记录不受影响。"""
     db.set_grammar_unlock_all(payload.enabled)
     return _grammar_progress()
+
+
+# ============== 英语阅读闯关 (yue-du) ==============
+
+@router.get("/reading/bank", response_model=ReadingBank)
+def get_reading_bank() -> ReadingBank:
+    """短文 + 题目 + 关卡定义。内容固定,前端进游戏时拉一次。"""
+    return ReadingBank(**reading.bank())
+
+
+@router.get("/reading/progress", response_model=ReadingProgress)
+def get_reading_progress() -> ReadingProgress:
+    """每关的最好成绩和是否过关。阅读闯关的关卡都不上锁。"""
+    records = db.get_reading_progress()
+    stages = {}
+    for st in reading.STAGES:
+        r = records.get(st["id"])
+        stages[st["id"]] = ReadingStageProgress(
+            attempted=r is not None,
+            best=r["best"] if r else 0,
+            total=len(st["questions"]),
+            passed=bool(r and r["passed"]),
+        )
+    return ReadingProgress(
+        stages=stages,
+        passed_count=sum(1 for s in stages.values() if s.passed),
+    )
+
+
+@router.post("/reading/answer", response_model=ReadingAnswerResult)
+def submit_reading_answer(payload: ReadingAnswerSubmit) -> ReadingAnswerResult:
+    """第二步选答案:判对错、记录。和三步闯关一样不发金币,只算进今日题数。"""
+    q = reading.QUESTIONS.get(payload.question_id)
+    if q is None:
+        raise HTTPException(404, "unknown_question")
+
+    correct = reading.is_correct(q["id"], payload.choice)
+    perfect = correct and payload.clue_misses == 0
+    db.record_reading_answer(
+        question_id=q["id"], stage_id=q["stage_id"], mode=payload.mode,
+        choice=payload.choice.upper(), correct=correct, perfect=perfect,
+        clue_misses=payload.clue_misses, elapsed_ms=payload.elapsed_ms,
+    )
+    db.update_player_state(correct_delta=int(correct), answered_delta=1)
+    state = db.get_player_state()
+    return ReadingAnswerResult(
+        correct=correct,
+        expected=q["answer"],
+        perfect=perfect,
+        today_done=state["today_done"],
+        daily_target_reached=state["today_done"] >= DAILY_TARGET,
+    )
+
+
+@router.post("/reading/stage", response_model=ReadingStageResult)
+def finish_reading_stage(payload: ReadingStageFinish) -> ReadingStageResult:
+    """做完一整关:按错的个数判过关,记最好成绩。"""
+    stage = reading.STAGE_MAP.get(payload.stage_id)
+    if stage is None:
+        raise HTTPException(404, "unknown_stage")
+    total = len(stage["questions"])
+    if payload.correct_count > total:
+        raise HTTPException(400, "too_many_correct")
+    passed = total - payload.correct_count <= stage["max_wrong"]
+    rec = db.record_reading_stage(
+        stage["id"], correct=payload.correct_count, total=total, passed=passed,
+    )
+    return ReadingStageResult(
+        passed=passed,
+        max_wrong=stage["max_wrong"],
+        best=rec["best"],
+        total=total,
+        next_stage_id=reading.next_stage_id(stage["id"]) if passed else None,
+    )

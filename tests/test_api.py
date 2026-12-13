@@ -114,3 +114,12 @@ def test_games_static_directory_is_mounted(client):
     """
     r = client.get("/games/nope/missing.js")
     assert r.status_code == 404
+
+
+def test_html_pages_are_not_cached(client):
+    """index.html 不能被缓存:加新游戏要改里面的 <script>,平板必须拿到新的。"""
+    for path in ("/", "/dashboard"):
+        r = client.get(path)
+        assert r.status_code == 200
+        assert r.headers["cache-control"] == "no-store"
+    assert "/games/yue-du/game.js" in client.get("/").text

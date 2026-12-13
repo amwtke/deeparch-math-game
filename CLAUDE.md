@@ -81,6 +81,19 @@ CREATE TABLE daily_log (
 - 表: `grammar_answers` (每个空一行)、`grammar_progress` (每关最好成绩/是否过关)、`grammar_book` (错题本);`player_state.grammar_unlock_all` 是家长"全部解锁"开关
 - 端点: `GET /api/grammar/bank`、`GET /api/grammar/progress`、`POST /api/grammar/answer` (单句第三步)、`POST /api/grammar/stage` (单句关结算)、`POST /api/grammar/passage` (短文交卷)、`POST /api/grammar/unlock-all`
 - 前两步 (找谓语、定词性) 是教学脚手架,在前端即时检查,只把点错次数报给后端;第三步的答案由后端判
+- **试卷专练**: 把孩子真实试卷里的错题考点做成关卡 (现有 `U5A` / `U5B` / `U5C`,来自七上第五单元测试卷)。这些关在 `_STAGES` 里带 `open: True`,不参加解锁链 (一直开着,也不挡闯关线),`GROUPS` 里排第一所以显示在关卡页最上面。加新试卷: 在 `_ROWS` 加题、`_STAGES` 末尾加带 `open: True` 的关,再改 `tests/test_grammar_api.py` 里的关卡数
+
+### 英语阅读闯关 (yue-du)
+
+初一英语阅读理解 + 七选五,每道题走两步:找线索 → 选答案。**不发金币**,和三步闯关一样共用 `daily_log` (每道题算一题) 和 `player_state` 的答题统计。所有关卡都不上锁,没有错题本 (结算页可以直接重做错题)。
+
+- 题库和判分都在 `backend/reading.py` (改题只改这里;`tests/test_reading_api.py` 会校验证据句、关联词都能在短文里点到,七选五的五个答案不重复)
+- 两种关卡: `read` 阅读理解 (第一步在短文里点"证据句",第二步四选一)、`gap` 七选五 (第一步在空格所在的段落里点"关联词",第二步七选一)。考点 `SKILLS`: 细节理解 / 推理判断 / 信息匹配 / 主旨大意 / 词义猜测,以及七选五的名词关联 / 代词关联 / 逻辑关联
+- 短文是照着孩子的试卷**改写**的 (同样的题型和陷阱,换了人名和细节),不是原文照抄:这样孩子不能凭记忆选,必须回原文找
+- 表: `reading_answers` (每道题一行)、`reading_progress` (每关最好成绩/是否过关)
+- 端点: `GET /api/reading/bank`、`GET /api/reading/progress`、`POST /api/reading/answer` (第二步选的字母)、`POST /api/reading/stage` (整关结算)
+- 第一步 (找线索) 是教学脚手架,在前端即时检查,点错两次后可以点"告诉我在哪";只把点错次数报给后端。第二步的答案由后端判
+- 前端在 `frontend/games/yue-du/`。顶栏、纸张、关卡按钮、结算卡直接用 `san-bu.css` 的 `sb-` 类,本游戏新增的样式在 `yue-du.css` (`yd-` 前缀)
 
 ## 前端 (`frontend/`)
 
