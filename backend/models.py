@@ -200,7 +200,7 @@ class GrammarAnswerSubmit(BaseModel):
     """
     item_id: str = Field(..., max_length=16)
     user_answer: str = Field(..., max_length=60)
-    mode: str = Field(..., pattern="^(drill|book|review)$")
+    mode: str = Field(..., pattern="^(drill|book|review|tafang)$")
     pred_misses: int = Field(0, ge=0)
     cat_misses: int = Field(0, ge=0)
     elapsed_ms: int = Field(..., ge=0)
@@ -336,3 +336,18 @@ class ReadingStageResult(BaseModel):
     best: int
     total: int
     next_stage_id: str | None   # 过关后才有
+
+
+# ============== 蛋糕保卫战 (ta-fang) ==============
+
+class TaFangItem(BaseModel):
+    """塔防里的一道英语题:句子怪身上的句子 + 单词怪背的三个词 (一个对的)。"""
+    id: str             # 三步闯关的题号,如 "1C-4"
+    sentence: str       # "{}" 是空格
+    choices: list[str]
+    clue: str           # 点错后的提示
+    why: str            # 点对后的解析
+
+
+class TaFangBank(BaseModel):
+    items: list[TaFangItem]

@@ -117,7 +117,7 @@ def init_db() -> None:
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             item_id TEXT NOT NULL,          -- 题库里的空,如 '1A-0'
             stage_id TEXT NOT NULL,
-            mode TEXT NOT NULL,             -- drill / book / review / passage
+            mode TEXT NOT NULL,             -- drill / book / review / passage / tafang (塔防)
             user_answer TEXT,
             correct INTEGER NOT NULL,
             perfect INTEGER DEFAULT 0,      -- 三步都一次做对 (短文题恒为 0)

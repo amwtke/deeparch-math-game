@@ -35,4 +35,12 @@ window.Games = [
     module: 'YueDu',
     enabled: true,
   },
+  {
+    id: 'ta-fang',
+    name: '蛋糕保卫战',
+    icon: '🍰',
+    color: 'green',
+    module: 'TaFang',
+    enabled: true,
+  },
 ];
