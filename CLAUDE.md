@@ -101,6 +101,7 @@ CREATE TABLE daily_log (
 
 - 加法判题走 `POST /api/answer` (照常发金币);英语走 `POST /api/grammar/answer`,`mode='tafang'` (不发金币,答错进三步闯关的错题本)
 - 英语题就是 `grammar.py` 的单句题,`backend/ta_fang.py` 只写每题的两个干扰词。加了新的单句题要在那里补上干扰词,`tests/test_ta_fang_api.py` 会检查
+- 答对英语题会朗读整句,放的是 `voice/<题号>.mp3` (Kokoro 提前合成,不联网也能放)。改了单句题或加了新题,要重跑 `tools/make_ta_fang_voice.py` (用法写在文件开头),测试会检查录音和句子是否一致
 - 没有失败惩罚: 点错只给提示;没答出来的题过一会儿再出现;蛋糕被吃光就送宝石和新蛋糕,这一波重来
 - 前端在 `frontend/games/ta-fang/`,类名 `tf-` 前缀。难度数值 (怪物血量、波次、塔的价格) 都在 `game.js` 开头
 - 3D 用 Three.js 0.180,放在 `vendor/` 里 (原样复制,别改),进游戏时才加载,不联网也能玩。模型全是代码拼的盒子,没有素材文件
@@ -157,6 +158,14 @@ CREATE TABLE daily_log (
 1. `frontend/js/game.js` 的 `generateQuestion()` 加分支,接受难度参数
 2. `backend/api.py` 的 `/api/answer` 不需要改,后端只看 `a, b, user_answer` 算总和判对错——但如果是减法要加 `op` 字段
 3. 主菜单加难度选择按钮
+
+### 加新的英语句子 (三步闯关和塔防一起有)
+1. `backend/grammar.py` 的 `_ROWS`: 在合适的关里加一行 (句子、谓语、词性、答案、考点、线索、解析)
+2. `backend/ta_fang.py` 的 `_WRONG`: 同一关、同一位置加两个干扰词。放进句子里必须是错的,别让孩子选了说得通的词却被判错
+3. 重跑 `tools/make_ta_fang_voice.py` 录音 (只录变了的句子)。没录音也能玩,会退回浏览器自带的声音,但测试会提醒
+4. 改 `tests/test_grammar_api.py` 里的每关题数,跑 `uv run pytest`
+
+插在一关中间会让后面的题号往后挪 (题号是"关-第几题",错题本按题号记),尽量加在末尾。
 
 ### 加新勋章
 1. `backend/db.py` 的 `BADGE_KEYS` 加新 key

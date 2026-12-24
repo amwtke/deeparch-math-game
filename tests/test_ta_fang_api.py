@@ -4,6 +4,9 @@
 """
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import pytest
 
 from backend import grammar, ta_fang
@@ -20,6 +23,13 @@ def test_item_has_one_right_choice(item):
 def test_every_drill_sentence_is_used():
     drills = {i["id"] for s in grammar.STAGES if s["kind"] == "drill" for i in s["items"]}
     assert {i["id"] for i in ta_fang.ITEMS} == drills
+
+
+def test_every_sentence_has_an_up_to_date_recording():
+    voice = Path(__file__).parent.parent / "frontend/games/ta-fang/voice"
+    recorded = json.loads((voice / "sentences.json").read_text("utf-8"))
+    assert recorded == ta_fang.spoken_sentences(), "句子变了,重跑 tools/make_ta_fang_voice.py"
+    assert {p.stem for p in voice.glob("*.mp3")} == set(recorded)
 
 
 def test_bank(client):

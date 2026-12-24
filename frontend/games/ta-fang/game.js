@@ -271,7 +271,17 @@ const gemImg = `<img src="${FACE.gem}" alt="绿宝石">`;
 /* ---------- 声音：全部现场合成 ---------- */
 let ac, master, nextNote = 0, noteI = 0; const muted = () => !!window.Audio?.isMuted?.(); // 静音开关和其他游戏共用
 function wakeAudio() { window.Audio?.unlock?.(); try { if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.gain.value = .5; master.connect(ac.destination); } ac.resume(); } catch {} }
-function say(text) { if (muted() || !window.speechSynthesis) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'en-US'; u.rate = .85; speechSynthesis.speak(u); } catch {} }
+// 英语整句朗读:放提前录好的 voice/<题号>.mp3 (tools/make_ta_fang_voice.py 生成)。没有录音才用浏览器自带的声音
+const clips = {}; let voice = null;
+const loadClip = id => clips[id] ||= fetch(`${BASE}voice/${id}.mp3`).then(r => { if (!r.ok) throw new Error('没有录音 ' + id); return r.arrayBuffer(); }).then(b => ac.decodeAudioData(b)).catch(e => { console.warn(e); delete clips[id]; return null; });
+function hush() { try { voice?.stop(); } catch {} voice = null; window.speechSynthesis?.cancel(); }
+async function say(id, text) {
+  if (!ac || muted()) return; hush(); const clip = await loadClip(id); if (off.signal.aborted || muted()) return;
+  if (!clip) { try { const u = new SpeechSynthesisUtterance(text); u.lang = 'en-US'; u.rate = .85; speechSynthesis.speak(u); } catch {} return; }
+  hush(); const at = ac.currentTime + .5, v = voice = ac.createBufferSource(), g = master.gain; v.buffer = clip; v.connect(ac.destination); v.start(at); // 等“答对”的音效响完再读
+  g.cancelScheduledValues(0); g.setTargetAtTime(.08, at - .15, .05); // 读句子时把音乐和打怪的声音压低
+  v.onended = () => { if (voice && voice !== v) return; voice = null; if (off.signal.aborted) return; g.cancelScheduledValues(0); g.setTargetAtTime(.5, ac.currentTime, .15); };
+}
 function tone(f, len = .12, type = 'square', vol = .08, to = f, at = 0) {
   if (!ac || muted() || game.demo) return; const t = ac.currentTime + at, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + len);
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + len); o.connect(g).connect(master); o.start(t); o.stop(t + len);
@@ -404,6 +414,7 @@ function squad() {
     const s = m.sign = el('button', 'tf-sign' + (game.mode === 'en' ? '' : ' tf-num'), text); s.onpointerdown = e => { e.preventDefault(); shoot(m); }; s.onclick = e => { if (!e.detail) shoot(m); }; $.signs.append(s); place(m);
   });
   const r = q.reader = spawn('reader'); r.d = -.2 - q.choices.length * GAP; r.q = q; r.shield = true; r.dome = new THREE.Mesh(SHIELD, shieldMat); r.dome.scale.set(1.15, 1.2, .95); r.dome.position.y = .56; r.g.add(r.dome); place(r);
+  if (q.it && ac && !muted()) loadClip(q.it.id); // 先把这句的录音取好
   board = q; ui();
 }
 function dropSquad() { if (!game.q && !board) return; game.q = board = null; $.signs.innerHTML = ''; }
@@ -429,7 +440,7 @@ function hitWord(m) { // 打中了：词飞进句子里，护盾破
   const q = m.q, p = m.g.position.clone().setY(.6); burst(p, 40, PARTY, 3.6, .15); window.Audio?.correct?.(); const s = m.sign; leave(m); release(q); q.filled = true;
   game.gems += q.got; if (saved) { saved.gems += q.got; saved.right = game.right; } game.wait = Math.max(game.wait, 3); pop(p, `+${q.got}`); ui();
   const to = $.line.querySelector('.tf-gap'); if (s && to && !calm) { const R = root.getBoundingClientRect(), T = to.getBoundingClientRect(), f = el('div', 'tf-sign tf-yes tf-fly', m.text), [x, y] = toScreen(p); root.append(f); f.animate([{ transform: `translate(${x}px,${y}px) translate(-50%,-50%) scale(1.3)` }, { transform: `translate(${T.left - R.left + T.width / 2}px,${T.top - R.top + T.height / 2}px) translate(-50%,-50%)` }], { duration: 480, easing: 'ease-in' }).onfinish = () => f.remove(); }
-  if (q.it) say(q.line.replace('{}', m.text).replace(/ *\([^)]*\)/, ''));
+  if (q.it) say(q.it.id, q.line.replace('{}', m.text).replace(/ *\([^)]*\)/, ''));
 }
 function drawBoard() {
   const q = board; $.board.classList.toggle('tf-ok', !!q?.filled); $.help.hidden = !q || q.solved || (q.helped && !!q.it); $.line.classList.toggle('tf-num', !!q && !q.it);
@@ -507,7 +518,7 @@ on($.go, 'click', sendWave); on($.close, 'click', () => { chosen = null; ui(); }
 on($.up, 'click', () => { const t = chosen, u = t && upCost(t); if (!t || t.lvl > 2 || u > game.gems) return; game.gems -= u; t.spent += u; t.lvl++; dress(t); t.land = 0; burst(t.g.position.clone().setY(1), 18); SFX.up(); if (!game.running) keep(); ui(); });
 on($.sell, 'click', () => { const t = chosen; if (!t) return; game.gems += Math.floor(t.spent * .7); scene.remove(t.g); game.towers = game.towers.filter(o => o !== t); chosen = null; SFX.pop(); if (!game.running) keep(); ui(); });
 on($.speed, 'click', () => { game.speed = 3 - game.speed; ui(); }); on($.pause, 'click', () => { if (!game.over) { game.paused = !game.paused; ui(); } });
-on($.mute, 'click', () => { window.Audio?.toggle?.(); if (muted()) window.speechSynthesis?.cancel(); ui(); });
+on($.mute, 'click', () => { window.Audio?.toggle?.(); if (muted()) hush(); ui(); });
 on($.modes, 'click', async e => {
   const m = e.target.closest('[data-mode]')?.dataset.mode; if (!m) return; wakeAudio();
   if (m === 'en' && !bank) { try { bank = (await window.Api.getTaFangBank()).items; } catch (err) { console.error('getTaFangBank', err); $.say.textContent = '连不上服务器，请再点一次。'; return; } if (off.signal.aborted || !game.demo) return; }
@@ -538,7 +549,7 @@ function look(dt) { // 只管好看，不影响输赢
 }
 function advance(dt) { if (!game.paused && !game.over && !card) { let left = dt * game.speed; while (left > 1e-6 && !game.over) { const s = Math.min(.034, left); step(s); left -= s; } } look(dt); }
 const inst = { game, step, advance, startGame, sendWave, addTower, act, ui, squad, shoot, cellFree, toScreen, fit, upCost, wx, wz, LANE0: LANE[0], $, hold: false, draw: () => { placeSigns(); renderer.render(scene, cam); }, set pick(v) { pick = v; }, set chosen(v) { chosen = v; }, get bank() { return bank; },
-  stop() { cancelAnimationFrame(raf); off.abort(); ro.disconnect(); ac?.close(); window.speechSynthesis?.cancel(); clearTimeout(noteTimer); scene.traverse(o => { o.geometry?.dispose(); }); renderer.dispose(); renderer.forceContextLoss(); root.remove(); } };
+  stop() { cancelAnimationFrame(raf); off.abort(); ro.disconnect(); hush(); ac?.close(); clearTimeout(noteTimer); scene.traverse(o => { o.geometry?.dispose(); }); renderer.dispose(); renderer.forceContextLoss(); root.remove(); } };
 function frame(now) { raf = requestAnimationFrame(frame); const dt = Math.min(.06, (now - last) / 1000 || 0); last = now; if (inst.hold) return; advance(dt); placeSigns(); music(); renderer.render(scene, cam); }
 startDemo(); for (let i = 0; i < 260; i++) step(.034); ui(); $.modes.hidden = false; raf = requestAnimationFrame(frame);
 return inst;
