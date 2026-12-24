@@ -9,6 +9,7 @@ grammar.py 加了新的单句题,在 _WRONG 里补上两个干扰词就会出现
 """
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from . import grammar
@@ -57,3 +58,11 @@ def _build() -> list[dict[str, Any]]:
 
 
 ITEMS = _build()
+
+
+def spoken_sentences() -> dict[str, str]:
+    """每道题填好答案的整句 (去掉括号里的提示词)。录音按这个读,见 tools/make_ta_fang_voice.py。"""
+    return {
+        i["id"]: re.sub(r" *\([^)]*\)", "", i["sentence"]).replace("{}", grammar.ITEMS[i["id"]]["answer"])
+        for i in ITEMS
+    }
