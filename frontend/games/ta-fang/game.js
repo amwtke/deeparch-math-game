@@ -15,7 +15,7 @@ const MODES = {
   en:   { hp: 1, gems: 120 },                                                                                             // 英语填空,题目从后端拿
 };
 const rand = n => Math.floor(Math.random() * n);
-const LIVES = 10, WIN = 25, WIN_HELPED = 12, RESCUE = 60, EASE = .85; // 一次点对得几颗宝石、点错过或看过提示得几颗、蛋糕吃光后送几颗、怪物血量乘多少 (过了这一波就恢复)
+const LIVES = 10, WIN = 25, WIN_HELPED = 12, RESCUE = 60, EASE = .8; // 一次点对得几颗宝石、点错过或看过提示得几颗、蛋糕吃光后送几颗、怪物血量乘多少 (过了这一波就恢复)
 // 点错扣宝石,最少扣到 0:第一次扣 WRONG 颗,同一道题里再点错乘 WRONG_GROW;这道题以后出现又点错,每回也再乘一次 (最多乘 WRONG_STEPS 回,免得扣到没法玩)
 const WRONG = 3, WRONG_GROW = 1.5, WRONG_STEPS = 4;
 const AGAIN = 3, NEED = 2; // 答错的题隔几道题再出现、要几次一下就点对才不再出现
@@ -51,10 +51,15 @@ const WAVES = [
   [Q, ['bunny', 12, .45], Q, ['ghost', 9, .7], Q],
   [Q, ['ghost', 8, .6], Q, ['mushroom', 8, .9], Q, ['bunny', 8, .5]],
   [Q, ['mushroom', 8, .9], Q, ['ghost', 10, .6], Q, ['slime', 12, .4]],
-  [Q, ['bunny', 10, .45], ['boss', 1, 3], Q, ['ghost', 10, .6], Q, ['boss', 1, 1]],
+  [Q, ['bunny', 10, .45], ['boss', 1, 3], Q, ['ghost', 10, .6], Q],
+  [Q, ['slime', 14, .4], Q, ['mushroom', 9, .85], Q],
+  [Q, ['ghost', 11, .55], Q, ['bunny', 14, .4], Q],
+  [Q, ['mushroom', 10, .8], Q, ['slime', 14, .4], Q, ['ghost', 8, .6]],
+  [Q, ['bunny', 14, .4], Q, ['mushroom', 10, .8], Q, ['ghost', 10, .55]],
+  [Q, ['slime', 12, .4], ['boss', 1, 3], Q, ['ghost', 11, .55], Q, ['boss', 1, 1]],
 ];
 const GAP = 1.9; // 单词怪之间隔多远
-const hpGrow = w => 1 + .16 * w + .016 * w * w; // 怪物血量一波比一波多,前几波几乎不变
+const hpGrow = w => { const k = Math.min(w, 14); return 1 + .16 * k + .016 * k * k + .1 * (w - k); }; // 怪物血量一波比一波多;第 15 波以后涨得慢些,因为小动物最多 3 级
 const EASY_WAVES = 4, EASY_ITEMS = 12;             // 英语:前 4 波先出三步闯关第一关的句子,之后全部混着出
 const upCost = t => Math.round(TOWERS[t.type].cost * (t.lvl === 1 ? .8 : 1.3) / 5) * 5;
 const stat = (type, lvl) => { const T = TOWERS[type]; return { dmg: T.dmg * [1, 1.8, 3.2][lvl - 1], range: T.range + .25 * (lvl - 1), rate: T.rate * [1, .92, .84][lvl - 1] }; };
