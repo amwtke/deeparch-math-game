@@ -105,6 +105,15 @@ CREATE TABLE daily_log (
 - 前端在 `frontend/games/ta-fang/`,类名 `tf-` 前缀。难度数值 (怪物血量、波次、塔的价格) 都在 `game.js` 开头
 - 3D 用 Three.js 0.180,放在 `vendor/` 里 (原样复制,别改),进游戏时才加载,不联网也能玩。模型全是代码拼的盒子,没有素材文件
 
+### 讲解弹窗 (两个英语游戏共用)
+
+页面上带 "?" 的词都能点 (谓语、词性、形式、线索,还有解析前面的词性/考点标签、错题本里的考点),点了弹出一页讲解:它是什么、怎么认、例句。
+
+- 内容都在 `backend/glossary.py`:`GRAMMAR` 随 `/api/grammar/bank` 发出去,`READING` 随 `/api/reading/bank` 发出去 (字段 `glossary`)。key 的约定: `pred` / `cat` / `cat:<词性>` / `form` / `tag:<考点>`;`clue:read` / `clue:gap` / `skill:<考点>`
+- **例句不能和题库里的题一样** (孩子做题时随时能打开讲解,撞了题等于亮答案)。加新词性、新考点时也要加卡片。这两条 `tests/test_glossary.py` 都会查
+- 弹窗组件是 `frontend/js/explain.js` (`window.Explain`: `open` / `close` / `term` / `chip`) + `frontend/css/explain.css` (`exp-` 前缀),挂在 `body` 上;游戏的 `exit()` 里要调 `Explain.close()`
+- 没有规则提示的关卡 (第二关以后),第三步点"形式"只打开总览,不指出这道题考哪个考点
+
 ## 前端 (`frontend/`)
 
 技术栈: **原生 HTML/CSS/JS,无框架**。理由: 项目小、孩子设备性能可能不高、避免构建步骤。

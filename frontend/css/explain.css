@@ -1,0 +1,221 @@
+/* === 讲解弹窗 (js/explain.js) ===
+   弹窗挂在 body 上,不在任何游戏的根节点里,所以颜色直接写在这里,不依赖 .sb-root 的变量。
+   像素风:和两个英语游戏的"纸张"一个样子。全部用 exp- 前缀。 */
+
+.exp-back {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background: rgba(0, 0, 0, 0.6);
+}
+.exp-box {
+  width: 100%;
+  max-width: 760px;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  font-family: 'ZCOOL KuaiLe', sans-serif;
+  color: #2C3E50;
+  background: #FFFDF4;
+  border: 4px solid var(--dirt-dark);
+  box-shadow: 8px 8px 0 rgba(0, 0, 0, 0.4);
+  animation: expIn 0.2s steps(3);
+}
+@keyframes expIn {
+  from { transform: translateY(16px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+.exp-head {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px 10px 16px;
+  color: white;
+  background: var(--grass-dark);
+  border-bottom: 4px solid var(--dirt-dark);
+}
+.exp-head h2 {
+  flex: 1;
+  font-size: 24px;
+  font-weight: normal;
+  text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.35);
+}
+.exp-x {
+  width: 44px;
+  height: 44px;
+  font-family: inherit;
+  font-size: 20px;
+  color: white;
+  background: rgba(0, 0, 0, 0.25);
+  border: 2px solid rgba(255, 255, 255, 0.7);
+  cursor: pointer;
+}
+
+.exp-body {
+  position: relative;   /* 卡片的 offsetTop 以它为准,目录跳转用 */
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 14px 18px 18px;
+  outline: none;
+}
+.exp-foot {
+  flex-shrink: 0;
+  padding: 10px 16px;
+  text-align: center;
+  background: #F3EFE0;
+  border-top: 3px solid var(--dirt-dark);
+}
+.exp-foot .exp-ok { margin: 0; min-width: 160px; min-height: 52px; padding: 8px 24px; font-size: 20px; }
+
+/* 目录:多张卡片时,点一下跳过去 */
+.exp-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.exp-nav button {
+  min-height: 40px;
+  padding: 4px 12px;
+  font-family: inherit;
+  font-size: 16px;
+  color: white;
+  background: var(--diamond-dark);
+  border: none;
+  border-right: 3px solid #01579B;
+  border-bottom: 3px solid #01579B;
+  cursor: pointer;
+}
+
+/* 一张卡片 */
+.exp-entry + .exp-entry {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 4px dashed #C9BFA5;
+}
+.exp-entry h3 {
+  display: inline-block;
+  margin-bottom: 8px;
+  padding: 2px 12px;
+  font-size: 22px;
+  font-weight: normal;
+  color: white;
+  background: var(--diamond-dark);
+}
+.exp-entry.exp-now h3 { background: var(--redstone); }
+.exp-entry.exp-now h3::after { content: " ← 这道题看这里"; font-size: 15px; }
+.exp-lead {
+  padding: 10px 12px;
+  font-size: 19px;
+  line-height: 1.65;
+  background: #FFF8D6;
+  border-left: 6px solid var(--gold-dark);
+}
+.exp-sec { margin-top: 14px; }
+.exp-sec h4 {
+  margin-bottom: 4px;
+  font-size: 20px;
+  font-weight: normal;
+  color: var(--grass-dark);
+}
+.exp-sec h4::before { content: "▸ "; color: var(--redstone); }
+.exp-sec ul { list-style: none; }
+.exp-sec li {
+  position: relative;
+  padding-left: 1.1em;
+  font-size: 17px;
+  line-height: 1.7;
+}
+.exp-sec li::before {
+  content: "";
+  position: absolute;
+  left: 0.15em;
+  top: 0.62em;
+  width: 8px;
+  height: 8px;
+  background: var(--grass);
+}
+
+/* 例句:英文用像素字 (和题目一样),要看的词标成金块色 */
+.exp-exs { margin-top: 8px; display: grid; gap: 8px; }
+.exp-ex {
+  padding: 8px 12px;
+  background: white;
+  border: 2px solid #D8CFB4;
+  border-left: 6px solid var(--diamond);
+}
+.exp-en {
+  font-family: 'VT323', 'ZCOOL KuaiLe', monospace;
+  font-size: 25px;
+  line-height: 1.3;
+}
+.exp-en b {
+  padding: 0 0.15em;
+  font-weight: normal;
+  background: #FFE66D;
+  border-bottom: 3px solid var(--gold-dark);
+}
+.exp-zh { margin-top: 2px; font-size: 16px; line-height: 1.55; color: #4E5B6A; }
+
+/* === 页面上可以点的词 ===
+   选择器都带上 button,比游戏自己的 .sb-k、.sb-tally i 这些规则优先。 */
+/* 题目文字里的词:虚线 + 小问号 */
+button.exp-term {
+  /* 上下多留一圈好点中;用负 margin 抵掉,不把这一行撑高 */
+  padding: 6px 4px;
+  margin: -6px 0;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-bottom: 3px dashed currentColor;
+  cursor: pointer;
+}
+button.exp-term i, button.exp-chip i {
+  display: inline-flex;
+  min-width: 0;
+  border: 0;
+  align-items: center;
+  justify-content: center;
+  width: 1.3em;
+  height: 1.3em;
+  margin-left: 0.3em;
+  font-family: 'Press Start 2P', monospace;
+  font-size: max(0.5em, 10px);
+  font-style: normal;
+  vertical-align: 0.35em;
+  color: white;
+  background: var(--redstone);
+  text-shadow: none;
+}
+button.exp-term:hover, button.exp-term:focus-visible { background: #FFF3B0; }
+/* 考点小标签 (.sb-k) 变成按钮 */
+button.exp-chip {
+  min-height: 36px;      /* 手指点得到 */
+  padding: 4px 10px;
+  font-size: 15px;
+  vertical-align: middle;
+  border: 0;
+  border-right: 2px solid #01579B;
+  border-bottom: 2px solid #01579B;
+  cursor: pointer;
+}
+button.exp-chip i { font-size: 0.6em; vertical-align: 0.1em; color: var(--diamond-dark); background: white; }
+
+@media (max-width: 480px) {
+  .exp-back { padding: 0; }
+  .exp-box { max-height: 100%; height: 100%; border-width: 0; }
+  .exp-en { font-size: 22px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .exp-box { animation: none; }
+}

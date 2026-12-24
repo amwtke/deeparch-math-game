@@ -11,6 +11,8 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from . import glossary
+
 # ============== 词性选项 (第二步) ==============
 # (key, 名称, 空格上方的小标签, 选项下面的提示)。顺序就是按钮顺序。
 CATEGORIES = [
@@ -481,6 +483,8 @@ def bank() -> dict[str, Any]:
         "rules": RULES,
         "groups": [{"name": n, "desc": d} for n, d in GROUPS],
         "stages": STAGES,
+        # 讲解卡片:点"谓语""词性""形式"和考点标签时弹出来。内容在 glossary.py。
+        "glossary": glossary.GRAMMAR,
     }
 
 

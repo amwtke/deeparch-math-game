@@ -13,6 +13,7 @@
 (function () {
   const R = window.Render;
   if (!R) throw new Error('san-bu/game.js: render.js 必须先加载');
+  if (!window.Explain) throw new Error('san-bu/game.js: explain.js 必须先加载');
   const { el } = R;
 
   // ---- 题库 (GET /api/grammar/bank,内容固定,拉一次就缓存) ----
@@ -24,6 +25,7 @@
   let STAGES = [];    // 有序关卡,每关带 items
   let SM = {};        // stage id → stage
   let IT = {};        // item id → item (item.st 指回所属关卡)
+  let GLOSS = {};     // 讲解卡片: pred / cat / cat:<词性> / form / tag:<考点>
 
   // ---- 后端进度 ----
   let progress = null;  // GET /api/grammar/progress
@@ -77,6 +79,40 @@
     cleanups.push(() => { clearTimeout(timer); t.remove(); });
   }
 
+  // ============== 讲解弹窗 ==============
+  // 页面上带 "?" 的词都能点:谓语、词性、形式,还有解析前面的词性/考点标签。
+
+  // keys 是讲解卡片的 key,按顺序排成一页;focus 是一打开就滚到的那张
+  function explain(keys, title, focus) {
+    Explain.open({
+      title, entries: keys.map(k => GLOSS[k]), intro: keys.length > 1,
+      focus: focus ? keys.indexOf(focus) : 0,
+    });
+  }
+
+  function explainPred() {
+    explain(['pred']);
+  }
+
+  // 词性:总览 + 八类词,一页讲全
+  function explainCats() {
+    explain(['cat'].concat(CATS.map(c => 'cat:' + c.key)), '词性');
+  }
+
+  // 形式:总览 + 每个考点。tag 给了就直接滚到那个考点
+  // (没有规则提示的关卡不给 tag,免得把"这道题考什么"说出来)
+  function explainForm(tag) {
+    explain(['form'].concat(Object.keys(TAG).map(t => 'tag:' + t)), '形式', tag ? 'tag:' + tag : null);
+  }
+
+  // 解析前面的两个标签:这个空的词性、考点
+  function itemChips(it) {
+    return [
+      Explain.chip(CAT[it.category].name, () => explain(['cat:' + it.category])),
+      Explain.chip(TAG[it.tag], () => explain(['tag:' + it.tag])),
+    ];
+  }
+
   // ============== 加载 ==============
 
   function adoptBank(b) {
@@ -87,6 +123,7 @@
     RULE = b.rules;
     GROUPS = b.groups;
     STAGES = b.stages;
+    GLOSS = b.glossary || {};
     SM = {};
     IT = {};
     STAGES.forEach(st => {
@@ -224,9 +261,9 @@
         ' to read in Cubbon Park.',
       ]),
       el('ol', { class: 'sb-steps3' }, [
-        demoStep(1, '找谓语', '用红框圈出已有的动词 go，所以 love 不能再当动词。'),
-        demoStep(2, '定词性', '空格在 go 前面，句子缺主语，要名词，标上 n.。'),
-        demoStep(3, '定形式', 'go 没加 s，主语是复数，写下 lovers。'),
+        demoStep(1, ['找', Explain.term('谓语', explainPred)], '用红框圈出已有的动词 go，所以 love 不能再当动词。'),
+        demoStep(2, ['定', Explain.term('词性', explainCats)], '空格在 go 前面，句子缺主语，要名词，标上 n.。'),
+        demoStep(3, ['定', Explain.term('形式', () => explainForm())], 'go 没加 s，主语是复数，写下 lovers。'),
       ]),
     ]));
 
@@ -397,7 +434,7 @@
 
     if (run.step === 1) {
       append(p, [
-        el('p', { class: 'sb-ask' }, '第一步　找谓语'),
+        el('p', { class: 'sb-ask' }, ['第一步　找', Explain.term('谓语', explainPred)]),
         el('p', { class: 'sb-tip' }, '点一下句子里已经有的谓语动词，用红框把它圈出来。'),
         el('div', { class: 'sb-row' }, el('button', {
           type: 'button', class: 'sb-opt sb-opt-wide', onclick: onNoPred,
@@ -413,7 +450,7 @@
         grid.appendChild(b);
       });
       append(p, [
-        el('p', { class: 'sb-ask' }, '第二步　定词性'),
+        el('p', { class: 'sb-ask' }, ['第二步　定', Explain.term('词性', explainCats)]),
         el('p', { class: 'sb-tip' }, '看空格的前面和后面，这个空要填哪一类词？'),
         grid,
         fbNode(),
@@ -428,10 +465,11 @@
       const form = el('form', { class: 'sb-af' }, [el('label', { for: 'sb-ans' }, '答案'), inp, sub]);
       form.onsubmit = (e) => { e.preventDefault(); onAnswer(inp.value, sub); };
       // 第一关和复盘/重练都给规则提示;第二关以后的正常闯关不给
-      const tip = it.st.hints || run.mode !== 'drill'
-        ? RULE[it.tag] : '把答案写出来。这一关没有规则提示。';
+      const hinted = it.st.hints || run.mode !== 'drill';
+      const tip = hinted ? RULE[it.tag] : '把答案写出来。这一关没有规则提示。';
       append(p, [
-        el('p', { class: 'sb-ask' }, '第三步　定形式'),
+        el('p', { class: 'sb-ask' }, ['第三步　定',
+          Explain.term('形式', () => explainForm(hinted ? it.tag : null))]),
         el('p', { class: 'sb-tip', id: 'sb-tip3' }, tip),
         form,
         fbNode(),
@@ -442,7 +480,7 @@
       const next = btn(last ? '看结果' : '下一题 ▶', nextItem, 'gold');
       append(p, [
         fbNode(),
-        el('p', { class: 'sb-tip' }, [el('span', { class: 'sb-k' }, TAG[it.tag]), it.why]),
+        el('p', { class: 'sb-tip' }, itemChips(it).concat(it.why)),
         el('div', { class: 'sb-row' }, next),
       ]);
       next.focus();
@@ -640,7 +678,7 @@
       const parts = it.sentence.split('{}');
       return el('li', { class: 'sb-paper' }, [
         el('div', { class: 'sb-wl-s' }, [parts[0], el('span', { class: 'sb-wl-a' }, it.answer), parts[1]]),
-        el('div', { class: 'sb-wl-y' }, [el('span', { class: 'sb-k' }, TAG[it.tag]), it.why]),
+        el('div', { class: 'sb-wl-y' }, itemChips(it).concat(it.why)),
       ]);
     }));
   }
@@ -828,7 +866,7 @@
       const bar = el('i');
       bar.style.width = Math.round(cnt[t] / max * 100) + '%';
       tally.appendChild(el('div', null, [
-        el('span', null, TAG[t]),
+        el('span', null, Explain.term(TAG[t], () => explain(['tag:' + t]))),
         el('span', { class: 'sb-tally-track' }, bar),
         el('b', null, String(cnt[t])),
       ]));
@@ -871,6 +909,7 @@
 
     exit() {
       session++;
+      Explain.close();
       if (tick) { clearInterval(tick); tick = null; }
       cleanups.forEach(fn => fn());
       cleanups = [];

@@ -13,20 +13,33 @@ fi
 # 同步依赖 (第一次运行会装)
 uv sync --quiet
 
-# 显示局域网 IP
-echo ""
-echo "🎮 凑十大冒险启动中..."
-echo ""
-if command -v hostname &> /dev/null; then
+# 找这台电脑的局域网 IP。
+# macOS 上网卡不一定叫 en0/en1 (接扩展坞的有线网卡可能是 en10),所以先问默认路由
+# 走哪块网卡,再拿其余 en* 网卡兜底。只认 en*:开着 VPN 时默认路由是 utun*,
+# 那个地址孩子的平板连不上。
+lan_ip() {
+    local ifc ip
     if [[ "$OSTYPE" == "darwin"* ]]; then
-        IP=$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || echo "未检测到")
+        for ifc in $(route -n get default 2>/dev/null | awk '/interface:/{print $2}') \
+                   $(ifconfig -l 2>/dev/null); do
+            [[ "$ifc" == en* ]] || continue
+            ip=$(ipconfig getifaddr "$ifc" 2>/dev/null) && [ -n "$ip" ] && { echo "$ip"; return; }
+        done
     else
-        IP=$(hostname -I 2>/dev/null | awk '{print $1}' || echo "未检测到")
+        ip=$(hostname -I 2>/dev/null | awk '{print $1}')
+        [ -n "$ip" ] && { echo "$ip"; return; }
     fi
-    echo "   🎯 孩子玩:    http://${IP}:8000/"
-    echo "   📊 家长仪表盘: http://${IP}:8000/dashboard"
-    echo "   📚 API 文档:   http://${IP}:8000/docs"
-fi
+    echo "未检测到"
+}
+
+# 显示局域网 IP
+IP=$(lan_ip)
+echo ""
+echo "🎮 学习历险启动中..."
+echo ""
+echo "   🎯 孩子玩:    http://${IP}:8000/"
+echo "   📊 家长仪表盘: http://${IP}:8000/dashboard"
+echo "   📚 API 文档:   http://${IP}:8000/docs"
 echo ""
 
 # 启动
