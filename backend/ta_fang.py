@@ -26,7 +26,7 @@ _WRONG: dict[str, list[tuple[str, str]]] = {
     "1E": [("are", "am"), ("are", "am"), ("likes", "liking"), ("are", "am"), ("are", "am")],
     "1F": [("join", "joining"), ("play", "playing"), ("play", "to play"), ("draw", "to draw"),
            ("learn", "learns"), ("to swim", "swimming")],
-    "1G": [("He", "Its"), ("he", "its"), ("a", "at"), ("in", "at"), ("on", "in")],
+    "1G": [("He", "Its"), ("he", "its"), ("a", "at"), ("in", "at"), ("at", "of")],
     "2A": [("They", "Theirs"), ("run", "runner"), ("beautiful", "beauty"),
            ("interested", "interest"), ("interesting", "interest"), ("is", "am"),
            ("visit", "visiting"), ("write", "writing"), ("health", "healthily"),
