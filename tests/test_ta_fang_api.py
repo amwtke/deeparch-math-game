@@ -1,0 +1,47 @@
+"""蛋糕保卫战 (ta-fang) 的题库完整性 + API 测试。
+
+运行: uv run pytest tests/test_ta_fang_api.py -v
+"""
+from __future__ import annotations
+
+import pytest
+
+from backend import grammar, ta_fang
+
+
+@pytest.mark.parametrize("item", ta_fang.ITEMS, ids=lambda i: i["id"])
+def test_item_has_one_right_choice(item):
+    assert item["sentence"].count("{}") == 1
+    assert len({grammar.normalize(c) for c in item["choices"]}) == 3
+    assert [grammar.is_correct(item["id"], c) for c in item["choices"]].count(True) == 1
+    assert item["clue"] and item["why"]
+
+
+def test_every_drill_sentence_is_used():
+    drills = {i["id"] for s in grammar.STAGES if s["kind"] == "drill" for i in s["items"]}
+    assert {i["id"] for i in ta_fang.ITEMS} == drills
+
+
+def test_bank(client):
+    r = client.get("/api/ta-fang/bank")
+    assert r.status_code == 200
+    items = r.json()["items"]
+    assert len(items) == len(ta_fang.ITEMS)
+    assert "answer" not in items[0]
+
+
+def _answer(client, text):
+    r = client.post("/api/grammar/answer", json={
+        "item_id": "1C-4", "user_answer": text, "mode": "tafang",
+        "pred_misses": 0, "cat_misses": 0, "elapsed_ms": 3000,
+    })
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_answers_count_for_today_and_wrong_ones_go_to_the_book(client):
+    wrong = _answer(client, "quick")
+    assert not wrong["correct"] and wrong["book_count"] == 1
+    right = _answer(client, "quickly")
+    assert right["correct"] and right["today_done"] == 2
+    assert client.get("/api/state").json()["total_coins"] == 0  # 英语不发金币

@@ -32,6 +32,9 @@ const Api = {
   submitGrammarPassage: (payload) => apiPost('/api/grammar/passage', payload),
   setGrammarUnlockAll: (enabled) => apiPost('/api/grammar/unlock-all', { enabled }),
 
+  // 蛋糕保卫战 (ta-fang) 的英语题;判分用 submitGrammarAnswer
+  getTaFangBank: () => apiGet('/api/ta-fang/bank'),
+
   // 英语阅读闯关 (yue-du)
   getReadingBank: () => apiGet('/api/reading/bank'),
   getReadingProgress: () => apiGet('/api/reading/progress'),

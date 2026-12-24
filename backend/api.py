@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException
 
-from . import db, grammar, reading
+from . import db, grammar, reading, ta_fang
 from .cosmetics import COSMETICS
 from .models import (
     AnswerResult, AnswerSubmit, PlayerState, StatsResponse,
@@ -17,6 +17,7 @@ from .models import (
     GrammarStageFinish, GrammarStageProgress, GrammarStageResult, GrammarUnlockAllRequest,
     ReadingAnswerResult, ReadingAnswerSubmit, ReadingBank, ReadingProgress,
     ReadingStageFinish, ReadingStageProgress, ReadingStageResult,
+    TaFangBank,
 )
 
 router = APIRouter(prefix="/api")
@@ -459,3 +460,11 @@ def finish_reading_stage(payload: ReadingStageFinish) -> ReadingStageResult:
         total=total,
         next_stage_id=reading.next_stage_id(stage["id"]) if passed else None,
     )
+
+
+# ============== 蛋糕保卫战 (ta-fang) ==============
+
+@router.get("/ta-fang/bank", response_model=TaFangBank)
+def get_ta_fang_bank() -> TaFangBank:
+    """塔防的英语题。判分用 POST /api/grammar/answer (mode='tafang'),加法用 POST /api/answer。"""
+    return TaFangBank(items=ta_fang.ITEMS)
