@@ -8,13 +8,17 @@
 const BASE = document.currentScript.src.replace(/[^/]*$/, '');
 
 /* ---------- 数值：想调难度就改这里 ---------- */
+// ask(p) 出一道加法题,p 从 0 (第一波) 到 1 (最后一波),越往后数越大
 const MODES = {
-  easy: { hp: .8, gems: 120, ask: () => { const a = 2 + rand(8), b = 11 - a + rand(a - 1); return [a, b]; } },            // 20 以内进位:8 + 5
-  hard: { hp: 1.1, gems: 120, ask: () => { for (;;) { const a = 11 + rand(69), b = 11 + rand(69); if (a % 10 + b % 10 >= 10 && a + b < 100) return [a, b]; } } }, // 两位数进位:28 + 15
+  easy: { hp: .8, gems: 120, ask: p => { const top = 13 + Math.round(5 * p); for (;;) { const a = 2 + rand(8), b = 2 + rand(8); if (a + b > 10 && a + b <= top) return [a, b]; } } }, // 20 以内进位:先 8 + 3,后 9 + 8
+  hard: { hp: 1.1, gems: 120, ask: p => { const n = 25 + Math.round(44 * p); for (;;) { const a = 11 + rand(n), b = 11 + rand(n); if (a % 10 + b % 10 >= 10 && a + b < 100) return [a, b]; } } }, // 两位数进位:先 18 + 15,后 47 + 38
   en:   { hp: 1, gems: 120 },                                                                                             // 英语填空,题目从后端拿
 };
 const rand = n => Math.floor(Math.random() * n);
-const LIVES = 10, WIN = 25, WIN_HELPED = 12, RESCUE = 60; // 一次点对得几颗宝石、看过提示得几颗、蛋糕吃光后送几颗
+const LIVES = 10, WIN = 25, WIN_HELPED = 12, RESCUE = 60, EASE = .8; // 一次点对得几颗宝石、点错过或看过提示得几颗、蛋糕吃光后送几颗、怪物血量乘多少 (过了这一波就恢复)
+// 点错扣宝石,最少扣到 0:第一次扣 WRONG 颗,同一道题里再点错乘 WRONG_GROW;这道题以后出现又点错,每回也再乘一次 (最多乘 WRONG_STEPS 回,免得扣到没法玩)
+const WRONG = 3, WRONG_GROW = 1.5, WRONG_STEPS = 4;
+const AGAIN = 3, NEED = 2; // 答错的题隔几道题再出现、要几次一下就点对才不再出现
 const TOWERS = {
   frog:    { name: '泡泡蛙', cost: 40,  range: 2.2, rate: .6,  dmg: 7,  tip: '吐泡泡，打得快' },
   penguin: { name: '雪糕鹅', cost: 50,  range: 2.1, rate: 1.1, dmg: 6,  slow: 1.8, tip: '扔雪糕，怪物变慢' },
@@ -42,10 +46,21 @@ const WAVES = [
   [Q, ['mushroom', 5, 1.4], Q, ['bunny', 8, .5], Q],
   [Q, ['ghost', 8, .8], Q, ['mushroom', 5, 1.2], Q],
   [Q, ['bunny', 10, .5], Q, ['ghost', 6, .7], Q, ['mushroom', 5, 1]],
-  [Q, ['slime', 8, .5], ['boss', 1, 3], Q, ['ghost', 8, .7], Q, ['boss', 1, 1]],
+  [Q, ['slime', 8, .5], ['boss', 1, 3], Q, ['ghost', 8, .7], Q],
+  [Q, ['mushroom', 7, 1], Q, ['slime', 12, .45], Q],
+  [Q, ['bunny', 12, .45], Q, ['ghost', 9, .7], Q],
+  [Q, ['ghost', 8, .6], Q, ['mushroom', 8, .9], Q, ['bunny', 8, .5]],
+  [Q, ['mushroom', 8, .9], Q, ['ghost', 10, .6], Q, ['slime', 12, .4]],
+  [Q, ['bunny', 10, .45], ['boss', 1, 3], Q, ['ghost', 10, .6], Q],
+  [Q, ['slime', 14, .4], Q, ['mushroom', 9, .85], Q],
+  [Q, ['ghost', 11, .55], Q, ['bunny', 14, .4], Q],
+  [Q, ['mushroom', 10, .8], Q, ['slime', 14, .4], Q, ['ghost', 8, .6]],
+  [Q, ['bunny', 14, .4], Q, ['mushroom', 10, .8], Q, ['ghost', 10, .55]],
+  [Q, ['slime', 12, .4], ['boss', 1, 3], Q, ['ghost', 11, .55], Q, ['boss', 1, 1]],
 ];
 const GAP = 1.9; // 单词怪之间隔多远
-const hpGrow = w => 1 + .16 * w + .016 * w * w;
+const hpGrow = w => { const k = Math.min(w, 14); return 1 + .16 * k + .016 * k * k + .1 * (w - k); }; // 怪物血量一波比一波多;第 15 波以后涨得慢些,因为小动物最多 3 级
+const EASY_WAVES = 4, EASY_ITEMS = 12;             // 英语:前 4 波先出三步闯关第一关的句子,之后全部混着出
 const upCost = t => Math.round(TOWERS[t.type].cost * (t.lvl === 1 ? .8 : 1.3) / 5) * 5;
 const stat = (type, lvl) => { const T = TOWERS[type]; return { dmg: T.dmg * [1, 1.8, 3.2][lvl - 1], range: T.range + .25 * (lvl - 1), rate: T.rate * [1, .92, .84][lvl - 1] }; };
 
@@ -310,7 +325,7 @@ function rainbow(a, b) {
   scene.add(g); game.fx.push({ g, t: .34 });
 }
 const toScreen = p => { const v = p.clone().project(cam), [w, h] = size(); return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h]; };
-function pop(p, text) { if (game.demo || document.hidden) return; const [x, y] = toScreen(p), e = document.createElement('div'); e.className = 'tf-pop'; e.textContent = text; e.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`; root.append(e); setTimeout(() => e.remove(), 900); }
+function pop(p, text, cls = '') { if (game.demo || document.hidden) return; const [x, y] = toScreen(p), e = document.createElement('div'); e.className = `tf-pop ${cls}`; e.textContent = text; e.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`; root.append(e); setTimeout(() => e.remove(), 900); }
 
 /* ---------- 游戏状态 ---------- */
 const game = { demo: true, mode: 'easy', gems: 0, lives: LIVES, wave: 0, running: false, paused: false, speed: 1, over: false, towers: [], mobs: [], shots: [], fx: [], queue: [], wait: 0, q: null, pool: [], built: 0, right: 0, combo: 0 };
@@ -322,7 +337,7 @@ function dress(t) { if (t.g) scene.remove(t.g); t.g = makeAnimal(t.type, t.lvl);
 function addTower(type, c, r, lvl = 1, spent = TOWERS[type].cost) { const t = { type, c, r, lvl, spent, cool: 0, kick: 0, land: 1, face: yaw }; dress(t); game.towers.push(t); return t; }
 function show(what) { $.menu.hidden = what !== 'menu'; $.end.hidden = what !== 'end'; $.top.hidden = what === 'menu'; $.bottom.hidden = $.board.hidden = what !== 'play'; $.quiz.hidden = true; card = false; }
 function startGame(mode) {
-  clearAll(); Object.assign(game, { demo: false, mode, gems: MODES[mode].gems, lives: LIVES, wave: 0, running: false, paused: false, over: false, built: 0, right: 0, combo: 0, pool: [] }); pick = chosen = null; show('play'); keep(); ui(); fit();
+  clearAll(); Object.assign(game, { demo: false, mode, gems: MODES[mode].gems, lives: LIVES, wave: 0, running: false, paused: false, over: false, built: 0, right: 0, combo: 0, pool: [], ease: 1, asked: 0, wrongs: new Map(), lastAgain: false }); pick = chosen = null; show('play'); keep(); ui(); fit();
 }
 function startDemo() {
   clearAll(); Object.assign(game, { demo: true, lives: LIVES, wave: 2, running: true, paused: false, over: false }); pick = chosen = null; show('menu'); fit();
@@ -330,7 +345,7 @@ function startDemo() {
 }
 // 存档点：蛋糕被吃光时，从这一波开头接着玩
 function keep() { saved = game.demo || game.over ? null : { mode: game.mode, gems: game.gems, lives: game.lives, wave: game.wave, right: game.right, towers: game.towers.map(({ type, c, r, lvl, spent }) => ({ type, c, r, lvl, spent })) }; }
-function restore(s) { startGame(s.mode); Object.assign(game, { gems: s.gems, lives: s.lives, wave: s.wave, right: s.right || 0, built: s.towers.length }); s.towers.forEach(t => addTower(t.type, t.c, t.r, t.lvl, t.spent)); keep(); ui(); }
+function restore(s) { const { wrongs, asked, ease } = game; startGame(s.mode); Object.assign(game, { wrongs, asked, ease, gems: s.gems, lives: s.lives, wave: s.wave, right: s.right || 0, built: s.towers.length }); s.towers.forEach(t => addTower(t.type, t.c, t.r, t.lvl, t.spent)); keep(); ui(); }
 function sendWave() {
   if (game.running || game.over || game.demo || card) return; keep(); game.queue = [];
   for (const e of WAVES[game.wave]) if (e === Q) game.queue.push({ type: Q, gap: 5 }); else for (let i = 0; i < e[1]; i++) game.queue.push({ type: e[0], gap: e[2] });
@@ -340,7 +355,7 @@ const BAR = new THREE.PlaneGeometry(1, 1), barBack = new THREE.MeshBasicMaterial
 function spawn(type) {
   const M = MOBS[type], ks = MOB_KIT[type] || MOB_KIT.slime, g = new THREE.Group(), body = new THREE.Group(); body.add(make(ks[rand(ks.length)])); g.add(body);
   const bar = new THREE.Group(), w = type === 'boss' ? 1 : .56, back = new THREE.Mesh(BAR, barBack), front = new THREE.Mesh(BAR, barFront); back.scale.set(w + .07, .13, 1); front.scale.set(w, .07, 1); front.position.z = .01; front.renderOrder = 2; back.renderOrder = 1; bar.add(back, front); bar.position.y = M.top + .2; bar.visible = false; g.add(bar);
-  const hp = M.hp * (game.demo ? 1.3 : MODES[game.mode].hp * hpGrow(game.wave)), m = { type, M, g, body, bar, front, w, hp, max: hp, d: -.2, slow: 0, hit: 0, ph: Math.random() * 6 }; g.rotation.y = yaw + .8; scene.add(g); game.mobs.push(m); place(m); return m;
+  const hp = M.hp * (game.demo ? 1.3 : MODES[game.mode].hp * game.ease * hpGrow(game.wave)), m = { type, M, g, body, bar, front, w, hp, max: hp, d: -.2, slow: 0, hit: 0, ph: Math.random() * 6 }; g.rotation.y = yaw + .8; scene.add(g); game.mobs.push(m); place(m); return m;
 }
 function place(m) {
   m.g.visible = m.d > -.3; // 还没走出传送门的先藏起来
@@ -385,15 +400,19 @@ function step(dt) {
   for (const f of game.fx) { f.t -= dt; f.g.visible = f.t > .08 || Math.floor(f.t * 60) % 2 === 0; if (f.t <= 0) { f.gone = true; scene.remove(f.g); } }
   for (const l of ['mobs', 'shots', 'fx']) if (game[l].some(o => o.gone)) game[l] = game[l].filter(o => !o.gone);
   if (!game.demo && game.running && !game.queue.length && !game.mobs.length && !game.shots.length) {
-    game.running = false; game.wave++; if (game.wave >= WAVES.length) { finish(true); return; } game.gems += 10; SFX.clear(); pop(new THREE.Vector3(0, 1, 0), '挡住啦！+10'); keep(); ui();
+    game.running = false; game.wave++; game.ease = 1; if (game.wave >= WAVES.length) { finish(true); return; } const bonus = 10 + 2 * (game.wave - 1); game.gems += bonus; SFX.clear(); pop(new THREE.Vector3(0, 1, 0), `挡住啦！+${bonus}`); keep(); ui();
   }
+}
+function wrongText() { // 错得最多的三道题，写上答案
+  const top = [...game.wrongs.values()].filter(w => w.times && w.answer).sort((x, y) => y.times - x.times).slice(0, 3); if (!top.length) return '';
+  return '\n再看看：' + top.map(({ base, answer }) => (base.it ? base.line.replace(/ *\([^)]*\)/, '') : base.line).replace('{}', answer)).join('\n');
 }
 // 没有“输”：蛋糕吃光就送宝石、补满草莓，这一波再来一次
 function finish(win) {
   game.over = true; game.running = false; pick = chosen = null; dropSquad(); show('end'); SFX[win ? 'clear' : 'go']();
-  if (win) saved = null; else { saved.lives = LIVES; saved.gems += RESCUE; }
+  if (win) saved = null; else { saved.lives = LIVES; saved.gems += RESCUE; game.ease *= EASE; }
   const n = game.lives >= 9 ? 3 : game.lives >= 5 ? 2 : 1;
-  $.etitle.textContent = win ? '蛋糕保住啦！' : '就差一点点！'; $.etext.textContent = win ? `你答对了 ${game.right} 道题，蛋糕上还有 ${game.lives} 颗草莓！` : `小怪物吃饱回家了。送你 ${RESCUE} 颗绿宝石和一个新蛋糕，再来一次！`;
+  $.etitle.textContent = win ? '蛋糕保住啦！' : '就差一点点！'; $.etext.textContent = win ? `你答对了 ${game.right} 道题，蛋糕上还有 ${game.lives} 颗草莓！${wrongText()}` : `小怪物吃饱回家了。送你 ${RESCUE} 颗绿宝石和一个新蛋糕，再来一次！`;
   $.stars.innerHTML = win ? [0, 1, 2].map(i => `<img src="${FACE.star}" alt="" class="${i < n ? '' : 'tf-off'}">`).join('') : ''; $.again.textContent = win ? '再玩一次' : '再来一次'; ui(); $.again.focus();
 }
 
@@ -401,11 +420,29 @@ function finish(win) {
 const shuffle = a => { for (let i = a.length; i-- > 1;) { const j = rand(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 let board = null; // 答完以后还要在木牌上留一会儿的题
+function dealItems() { // 从末尾开始出:简单的放末尾
+  const all = shuffle([...bank]); if (game.wave >= EASY_WAVES) return all;
+  const easy = all.filter(it => it.id.startsWith('1')).slice(0, EASY_ITEMS); return [...all.filter(it => !easy.includes(it)), ...easy];
+}
+const idOf = q => q.it ? q.it.id : `${q.a}+${q.b}`;
 function newQuestion() {
-  if (game.mode === 'en') { if (!game.pool.length) game.pool = shuffle([...bank]); const it = game.pool.pop(); return { it, line: it.sentence, choices: shuffle([...it.choices]), clue: it.clue }; }
-  if (game.pool.length && Math.random() < .6) return { ...game.pool.pop() }; // 没答出来的题，过一会儿再来
-  const [a, b] = MODES[game.mode].ask(), sum = a + b, side = Math.random() < .5 ? 1 : -1; // 忘了进位（差 10）是最常见的错
+  game.asked++;
+  const due = game.lastAgain ? [] : [...game.wrongs.values()].filter(w => w.need > 0 && w.due <= game.asked).sort((x, y) => x.due - y.due); // 旧题和新题岔开出
+  game.lastAgain = due.length > 0;
+  if (due.length) { const { base } = due[0]; return { ...base, choices: shuffle([...base.choices]), again: true }; }
+  const waiting = id => game.wrongs.get(id)?.need > 0;
+  if (game.mode === 'en') {
+    let it; do { if (!game.pool.length) game.pool = dealItems(); it = game.pool.pop(); } while (waiting(it.id) && game.wrongs.size < bank.length);
+    return { it, line: it.sentence, choices: shuffle([...it.choices]), clue: it.clue };
+  }
+  let a, b, n = 0; do { [a, b] = MODES[game.mode].ask(game.wave / (WAVES.length - 1)); } while (waiting(`${a}+${b}`) && n++ < 20);
+  const sum = a + b, side = Math.random() < .5 ? 1 : -1; // 忘了进位（差 10）是最常见的错
   return { a, b, line: `${a} + ${b} = {}`, choices: shuffle([sum, sum + side, sum > 20 ? sum - 10 : sum - side].map(String)), clue: `先算 ${a % 10} + ${b % 10}，凑成 10 试试` };
+}
+// 错题记录：times 是答错过几回，need 是还要几次一下就点对
+function comeBack(q, need) {
+  const id = idOf(q), w = game.wrongs.get(id) || { base: q.base, times: 0, need: 0 };
+  w.need = Math.max(w.need, need); w.due = game.asked + AGAIN; game.wrongs.set(id, w); return w;
 }
 function squad() {
   const base = newQuestion(), q = game.q = { ...base, base, words: [], solved: false, helped: false, busy: false, misses: 0, since: performance.now() };
@@ -420,7 +457,7 @@ function squad() {
 function dropSquad() { if (!game.q && !board) return; game.q = board = null; $.signs.innerHTML = ''; }
 // 护盾没了：剩下的都变成普通怪物，小动物会自己打
 function release(q) { for (const m of [...q.words, q.reader]) { m.sign?.remove(); m.sign = null; if (m.gone || m === q.hit) continue; m.shield = false; if (m.dome) { m.g.remove(m.dome); m.dome = null; burst(m.g.position.clone().setY(.6), 16, ['#c5f4ff', '#8fe6ff', '#fff'], 3); } } if (game.q === q) game.q = null; }
-function missed(q) { q.solved = q.missed = true; game.pool.splice(Math.max(0, game.pool.length - 2), 0, q.it || q.base); game.wait = Math.max(game.wait, 2); release(q); ui(); }
+function missed(q) { q.solved = q.missed = true; comeBack(q, 1); game.wait = Math.max(game.wait, 2); release(q); ui(); }
 async function judge(q, text) {
   const ms = Math.round(performance.now() - q.since), api = window.Api;
   if (game.mode === 'en') return api.submitGrammarAnswer({ item_id: q.it.id, user_answer: text, mode: 'tafang', pred_misses: 0, cat_misses: q.helped ? 1 : 0, elapsed_ms: ms });
@@ -431,10 +468,19 @@ async function shoot(m) {
   q.busy = true; m.sign.classList.add('tf-aim'); let r;
   try { r = await judge(q, m.text); } catch (e) { console.error('判题失败', e); q.busy = false; m.sign?.classList.remove('tf-aim'); if (!off.signal.aborted) { q.clue = '连不上服务器，再点一次试试'; q.helped = true; ui(); } return; }
   q.busy = false; if (off.signal.aborted || q.solved || m.gone) return; m.sign.classList.remove('tf-aim');
-  if (!r.correct) { game.combo = 0; m.no = true; q.helped = true; q.misses++; m.sign.classList.add('tf-no'); m.hit = .16; window.Audio?.wrong?.(); ui(); return; }
-  q.solved = true; q.hit = m; q.got = q.helped ? WIN_HELPED : WIN; q.coins = r.coins_earned || 0; game.combo = r.new_combo ?? game.combo + 1; game.right++; m.sign.classList.add('tf-yes'); SFX.go();
+  if (!r.correct) { game.combo = 0; m.no = true; q.helped = true; m.sign.classList.add('tf-no'); m.hit = .16; window.Audio?.wrong?.(); fine(q, m); ui(); return; }
+  q.solved = true; q.hit = m; learned(q, m.text); q.got = q.helped ? WIN_HELPED : WIN; q.coins = r.coins_earned || 0; game.combo = r.new_combo ?? game.combo + 1; game.right++; m.sign.classList.add('tf-yes'); SFX.go();
   const from = game.towers.map(t => { t.kick = 1; t.idle = 0; t.face = Math.atan2(m.g.position.x - wx(t.c), m.g.position.z - wz(t.r)); return t.g.position.clone().setY(1.2); }); if (!from.length) from.push(cake.position.clone().setY(1.5));
   for (const p of from) { const g = make(STAR); g.scale.setScalar(.45); g.position.copy(p); scene.add(g); game.shots.push({ g, type: 'star', m, from: p, to: m.g.position.clone(), dmg: 0, t: 0, len: Math.max(.25, p.distanceTo(m.g.position) / 9) }); }
+}
+function learned(q, text) {
+  const w = game.wrongs.get(idOf(q)); if (!w) return;
+  w.answer = text; w.due = game.asked + AGAIN; if (!q.helped && w.need > 0) w.need--;
+}
+function fine(q, m) { // 点错扣宝石；存档点也一起扣，重来时不会退回来
+  const w = comeBack(q, NEED); if (!q.misses) q.price = WRONG * WRONG_GROW ** Math.min(WRONG_STEPS, w.times++);
+  const n = Math.min(Math.round(q.price * WRONG_GROW ** q.misses++), game.gems); if (!n) return;
+  game.gems -= n; if (saved) saved.gems = Math.max(0, saved.gems - n); pop(m.g.position.clone().setY(.9), `-${n}`, 'tf-lose');
 }
 function hitWord(m) { // 打中了：词飞进句子里，护盾破
   const q = m.q, p = m.g.position.clone().setY(.6); burst(p, 40, PARTY, 3.6, .15); window.Audio?.correct?.(); const s = m.sign; leave(m); release(q); q.filled = true;
@@ -446,7 +492,7 @@ function drawBoard() {
   const q = board; $.board.classList.toggle('tf-ok', !!q?.filled); $.help.hidden = !q || q.solved || (q.helped && !!q.it); $.line.classList.toggle('tf-num', !!q && !q.it);
   if (!q) { $.line.textContent = hintText(); $.sub.textContent = ''; return; }
   const [l, r] = q.line.split('{}'); $.line.replaceChildren(l, el('span', 'tf-gap', q.filled ? q.hit.text : '?'), r);
-  $.sub.textContent = q.filled ? (q.it ? q.it.why : '答对啦！' + (q.coins ? `金币 +${q.coins}` : '')) : q.missed ? '没关系，这道题等会儿再来' : pick ? '点亮亮的草地，放下小动物' : q.helped ? q.clue : '哪只怪物背着对的？点它！';
+  $.sub.textContent = q.filled ? (q.it ? q.it.why : '答对啦！' + (q.coins ? `金币 +${q.coins}` : '')) : q.missed ? '没关系，这道题等会儿再来' : pick ? '点亮亮的草地，放下小动物' : q.helped ? q.clue : q.again ? '这道题又来啦，这次点对它！' : '哪只怪物背着对的？点它！';
 }
 function placeSigns() { // 词牌跟着怪物走，挤在一起时互相让开
   if (!game.q) return; const [w] = size(), P = [];
