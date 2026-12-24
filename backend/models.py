@@ -148,12 +148,31 @@ class GrammarGroup(BaseModel):
     desc: str
 
 
+class GlossaryExample(BaseModel):
+    en: str             # 例句,[[...]] 里是要看的词
+    zh: str             # 中文说明,可以为空
+
+
+class GlossarySection(BaseModel):
+    h: str              # 小标题
+    points: list[str]
+    examples: list[GlossaryExample]
+
+
+class GlossaryEntry(BaseModel):
+    """一张讲解卡片 (点带 "?" 的词弹出来)。内容在 backend/glossary.py。"""
+    title: str
+    lead: str
+    sections: list[GlossarySection]
+
+
 class GrammarBank(BaseModel):
     categories: list[GrammarCategory]
     tags: dict[int, str]
     rules: dict[int, str]
     groups: list[GrammarGroup]
     stages: list[GrammarStage]
+    glossary: dict[str, GlossaryEntry]  # "pred" / "cat" / "cat:<词性>" / "form" / "tag:<考点>"
 
 
 class GrammarStageProgress(BaseModel):
@@ -274,6 +293,7 @@ class ReadingBank(BaseModel):
     skills: dict[str, str]
     groups: list[GrammarGroup]
     stages: list[ReadingStage]
+    glossary: dict[str, GlossaryEntry]  # "clue:read" / "clue:gap" / "skill:<考点>"
 
 
 class ReadingStageProgress(BaseModel):

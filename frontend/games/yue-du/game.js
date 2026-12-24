@@ -16,6 +16,7 @@
 (function () {
   const R = window.Render;
   if (!R) throw new Error('yue-du/game.js: render.js 必须先加载');
+  if (!window.Explain) throw new Error('yue-du/game.js: explain.js 必须先加载');
   const { el } = R;
 
   const LETTERS = 'ABCDEFG';
@@ -26,6 +27,7 @@
   let STAGES = [];    // 有序关卡,每关带 questions
   let SM = {};        // stage id → stage
   let QM = {};        // question id → question (q.st 指回关卡,q.n 是第几题,从 0 数)
+  let CARDS = {};     // 讲解卡片: clue:read / clue:gap / skill:<考点>
 
   // ---- 后端进度 ----
   let progress = null;  // GET /api/reading/progress
@@ -86,6 +88,20 @@
     return text.replace(/\[\[(.+?)\]\]/g, '$1');
   }
 
+  // 讲解弹窗:点带 "?" 的词 (线索、考点标签) 弹出来
+  function explain(key) {
+    Explain.open({ entries: [CARDS[key]] });
+  }
+
+  // 首页:两种线索 (证据句、关联词) 放在一页里讲
+  function explainClues() {
+    Explain.open({ title: '线索', entries: [CARDS['clue:read'], CARDS['clue:gap']] });
+  }
+
+  function skillChip(q) {
+    return Explain.chip(SKILL[q.skill], () => explain('skill:' + q.skill));
+  }
+
   function optionsOf(q) {
     return q.st.kind === 'gap' ? q.st.options : q.options;
   }
@@ -96,6 +112,7 @@
     SKILL = b.skills;
     GROUPS = b.groups;
     STAGES = b.stages;
+    CARDS = b.glossary || {};
     SM = {};
     QM = {};
     STAGES.forEach(st => {
@@ -194,7 +211,7 @@
       el('div', { class: 'sb-eyebrow' }, '七年级英语 · 阅读理解和七选五'),
       el('h1', { class: 'sb-h1' }, '先找线索，再选答案'),
       el('ol', { class: 'sb-steps3' }, [
-        demoStep(1, '找线索', '读完题目先别选。回到短文里，把能回答它的那句话（七选五是那个词）点出来。'),
+        demoStep(1, ['找', Explain.term('线索', explainClues)], '读完题目先别选。回到短文里，把能回答它的那句话（七选五是那个词）点出来。'),
         demoStep(2, '选答案', '拿着线索去看选项，和线索对得上的才是答案。'),
       ]),
     ]));
@@ -436,7 +453,8 @@
 
     if (run.step === 1) {
       append(p, [
-        el('p', { class: 'sb-ask' }, '第一步　找线索'),
+        el('p', { class: 'sb-ask' }, ['第一步　找',
+          Explain.term('线索', () => explain('clue:' + q.st.kind))]),
         stem,
         el('p', { class: 'sb-tip' }, gap
           ? '先别选。看短文里第 ' + (q.n + 1) + ' 空的前面和后面，点一下最要紧的那个词。'
@@ -461,7 +479,7 @@
         fbBox(),
         stem,
         optionList(q, 'done'),
-        el('p', { class: 'sb-tip' }, [el('span', { class: 'sb-k' }, SKILL[q.skill]), q.why]),
+        el('p', { class: 'sb-tip' }, [skillChip(q), q.why]),
         el('div', { class: 'sb-row' }, next),
       ]);
       next.focus();
@@ -642,7 +660,7 @@
       return el('li', { class: 'sb-paper' }, [
         el('div', { class: 'yd-wl-q' }, stem),
         el('div', { class: 'sb-wl-s' }, [q.answer + '. ', el('span', { class: 'sb-wl-a' }, answer)]),
-        el('div', { class: 'sb-wl-y' }, [el('span', { class: 'sb-k' }, SKILL[q.skill]), q.why]),
+        el('div', { class: 'sb-wl-y' }, [skillChip(q), q.why]),
       ]);
     }));
   }
@@ -670,6 +688,7 @@
 
     exit() {
       session++;
+      Explain.close();
       cleanups.forEach(fn => fn());
       cleanups = [];
       run = null;

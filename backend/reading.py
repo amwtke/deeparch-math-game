@@ -18,6 +18,8 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from . import glossary
+
 # ============== 考点 ==============
 # 前五个是阅读理解的题型,后三个是七选五的三种关联 (老师在卷子上写的方法)。
 SKILLS = {
@@ -307,6 +309,8 @@ def bank() -> dict[str, Any]:
         "skills": SKILLS,
         "groups": [{"name": n, "desc": d} for n, d in GROUPS],
         "stages": STAGES,
+        # 讲解卡片:点"线索"和考点标签时弹出来。内容在 glossary.py。
+        "glossary": glossary.READING,
     }
 
 
