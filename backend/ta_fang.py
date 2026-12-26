@@ -5,7 +5,7 @@
 grammar.py 加了新的单句题,在 _WRONG 里补上两个干扰词就会出现在塔防里
 (tests/test_ta_fang_api.py 会检查有没有漏)。
 
-Unit 7 玩法还有两种题只在塔防里有 (_WORDS 猜词义、_READS 读关键句),它们没有空格,
+Unit 7 玩法还有几种题只在塔防里有 (_WORDS 猜词义、_READS 读关键句、_PHRASES 补词组、_COPIES 仿写整句),
 走 POST /api/ta-fang/answer 判分,不进错题本 (错题本只认三步闯关的题)。
 
 选干扰词时注意:放进句子里必须是错的。例如 "He is a ___ runner" 不能放 quicker。
@@ -148,6 +148,71 @@ _READS: list[tuple[str, str, str, tuple[str, str], str, bool]] = [
 ]
 _READ_CLUE = "看黄色的地方。"
 
+# 仿写第一步,补词组: (句子, 中文, 对的词组, 两个错的, 提示, 解析)。
+_PHRASES: list[tuple[str, str, str, tuple[str, str], str, str]] = [
+    ("Mooncakes are {} family love.", "月饼象征着家人的爱。", "a symbol of", ("a symbol", "symbol of"),
+     "前面要有 a，后面要有 of。", "be a symbol of 是“象征着……”，a 和 of 都不能少。"),
+    ("My father {} dinner for us on that day.", "那天爸爸为我们准备晚饭。", "prepares",
+     ("prepare", "preparing"), "主语是 My father，一个人。", "prepare sth. for sb. 是“为某人准备某物”，单数主语加 s。"),
+    ("We can do many things. {}, we can wash the dishes.", "比如，我们可以洗碗。", "For example",
+     ("In fact", "At last"), "后面举了一个例子。", "for example 是“比如”；in fact 是“事实上”，at last 是“最后”。"),
+    ("I {} visit my grandparents on my birthday.", "生日那天我想去看爷爷奶奶。", "would like to",
+     ("would like", "like would"), "后面是动词 visit，要有 to。", "would like to do sth. 是“想要做某事”。"),
+    ("We have much fun {} the day together.", "我们一起过这一天，很开心。", "spending",
+     ("spend", "spends"), "have fun 后面的动词要变一变。", "have fun doing sth. 是“开心地做某事”。"),
+    ("My birthday {} 9th May.", "我的生日是五月九日。", "falls on", ("falls in", "fall on"),
+     "具体的一天用哪个小词？", "fall on 加日期，是“在某一天”；主语单数，用 falls。"),
+]
+
+# 仿写第二、三步,写整句: (佳句, 要写的中文, 按顺序的词块, 多余的词块, 解析, 也算对的写法)。
+# 佳句里的 [[ ]] 是要学着用的词组。"也算对"主要给自己打字的时候用,大小写和标点不用管。
+_COPIES: list[tuple[str, str, list[str], str, str, list[str]]] = [
+    ("It is [[a symbol of]] my parents' love.", "蛋糕上的蜡烛象征着美好的祝愿。",
+     ["The candles on the cake", "are", "a symbol of", "good wishes"], "is",
+     "主语是 The candles，复数，用 are。",
+     ["Candles on the cake are a symbol of good wishes", "The candles on the cake are the symbol of good wishes"]),
+    ("Every year, they [[prepare]] ice cream [[for]] me.", "我妈妈每天为我们准备美味的食物。",
+     ["My mother", "prepares", "delicious food", "for us", "every day"], "prepare",
+     "主语 My mother 是单数，用 prepares。prepare sth. for sb. 是“为某人准备某物”。",
+     ["Every day my mother prepares delicious food for us"]),
+    ("[[For example]], my favourite gift is the teddy bear.", "比如，我们可以帮他们打扫房间。",
+     ["For example,", "we", "can help", "them", "clean the rooms"], "they",
+     "help 后面用 them，不用 they。help sb. do sth. 是“帮某人做某事”。",
+     ["For example we can help them to clean the rooms", "For example we can help them clean the room",
+      "For example we can help them to clean the room", "For example we can help them clean rooms",
+      "For example we can help them clean their rooms", "For example we can help them clean their room"]),
+    ("My birthday [[falls on]] 9th June.", "今年她的生日正好在星期日。",
+     ["Her birthday", "falls on", "a Sunday", "this year"], "fall on",
+     "主语 Her birthday 是单数，用 falls on。",
+     ["This year her birthday falls on a Sunday", "Her birthday falls on Sunday this year",
+      "This year her birthday falls on Sunday"]),
+    ("We [[would like to]] go to the park on my birthday.", "他们想在我生日那天做一个蛋糕。",
+     ["They", "would like to", "make a cake", "on my birthday"], "making a cake",
+     "would like to 后面用动词原形 make。",
+     ["On my birthday they would like to make a cake", "They'd like to make a cake on my birthday"]),
+    ("I [[have much fun spending]] the day with my parents.", "我们和老师一起玩游戏，很开心。",
+     ["We", "have much fun", "playing games", "with our teacher"], "play games",
+     "have fun 后面用 doing：playing games。",
+     ["We have fun playing games with our teacher", "We have a lot of fun playing games with our teacher"]),
+    ("It's really [[a meaningful day for]] me.", "对我们来说，这真是有意义的一天。",
+     ["It is", "really", "a meaningful day", "for us"], "for we",
+     "for 后面用 us，不用 we。",
+     ["It is a really meaningful day for us", "For us it is really a meaningful day",
+      "This is really a meaningful day for us"]),
+    ("[[First]], I have cake, [[then]] I open my gifts.", "首先我们唱一首歌，然后我们切蛋糕。",
+     ["First,", "we sing a song,", "and then", "we cut the cake"], "we cuts the cake",
+     "主语是 we，动词用原形 cut。",
+     ["First we sing a song then we cut the cake"]),
+    ("[[How much is]] this cake?", "这些气球一共多少钱？",
+     ["How much", "are", "these balloons", "in total?"], "is",
+     "these balloons 是复数，用 are。in total 是“一共”。", []),
+    ("I want to [[buy something special for]] my dad.", "她想给奶奶买些特别的东西。",
+     ["She", "wants to buy", "something special", "for her grandma"], "special something",
+     "形容词要放在 something 的后面：something special。",
+     ["She wants to buy her grandma something special"]),
+]
+_COPY_CLUE = "先找“谁”，再找“做什么”或“是什么”。"
+
 
 def _extra() -> list[dict[str, Any]]:
     words = [{"id": f"U7W-{i}", "sentence": s, "ask": "黄色的词是什么意思？", "answer": a, "wrong": w,
@@ -156,15 +221,48 @@ def _extra() -> list[dict[str, Any]]:
     reads = [{"id": f"U7R-{i}", "sentence": s, "ask": ask, "answer": a, "wrong": w,
               "clue": _READ_CLUE, "why": why, "focus": focus}
              for i, (s, ask, a, w, why, focus) in enumerate(_READS)]
-    return words + reads
+    phrases = [{"id": f"U7P-{i}", "sentence": s, "ask": zh, "answer": a, "wrong": w,
+                "clue": clue, "why": why, "focus": False}
+               for i, (s, zh, a, w, clue, why) in enumerate(_PHRASES)]
+    copies = [{"id": f"U7S-{i}", "sentence": model, "ask": zh, "answer": " ".join(chunks), "wrong": (),
+               "chunks": sorted([*chunks, extra]), "also": also,
+               "clue": _COPY_CLUE, "why": why, "focus": False}
+              for i, (model, zh, chunks, extra, why, also) in enumerate(_COPIES)]
+    return words + reads + phrases + copies
 
 
 EXTRA = {i["id"]: i for i in _extra()}
 
 
 def is_correct(item_id: str, user_answer: str) -> bool:
-    """猜词义、读关键句的判分。填空题的判分在 grammar.py。"""
-    return grammar.normalize(user_answer) == grammar.normalize(EXTRA[item_id]["answer"])
+    """只在塔防里有的题的判分。填空题的判分在 grammar.py。"""
+    item = EXTRA[item_id]
+    if "chunks" in item:
+        return _plain(user_answer) in [_plain(a) for a in (item["answer"], *item["also"])]
+    return grammar.normalize(user_answer) == grammar.normalize(item["answer"])
+
+
+_SAME = {"it's": "it is", "they'd": "they would", "mum": "mother", "mom": "mother",
+         "grandmother": "grandma", "math": "maths"}
+
+
+def _plain(text: str) -> list[str]:
+    """整句只比单词:大小写、标点不管,mum 和 mother 这样的算一样。"""
+    words = re.sub(r"[^a-z0-9' ]", " ", grammar.normalize(text)).split()
+    return " ".join(_SAME.get(w, w) for w in words).split()
+
+
+def right_words(item_id: str, user_answer: str) -> int:
+    """整句从头数,连着对了几个词 (答错时告诉孩子从哪里开始改)。"""
+    item, mine, best = EXTRA[item_id], _plain(user_answer), 0
+    for answer in (item["answer"], *item.get("also", ())):
+        n = 0
+        for x, y in zip(mine, _plain(answer)):
+            if x != y:
+                break
+            n += 1
+        best = max(best, n)
+    return best
 
 
 def _build() -> list[dict[str, Any]]:
@@ -182,7 +280,8 @@ def _build() -> list[dict[str, Any]]:
     for e in EXTRA.values():
         out.append({
             "id": e["id"], "sentence": e["sentence"], "ask": e["ask"],
-            "choices": sorted([e["answer"], *e["wrong"]]),
+            "choices": [] if "chunks" in e else sorted([e["answer"], *e["wrong"]]),
+            "chunks": e.get("chunks", []),
             "clue": e["clue"], "why": e["why"], "focus": e["focus"],
         })
     return out
@@ -196,5 +295,9 @@ def spoken_sentences() -> dict[str, str]:
     out = {}
     for i in ITEMS:
         text = re.sub(r" *\([^)]*\)|\[\[|\]\]", "", i["sentence"])
-        out[i["id"]] = text if i["id"] in EXTRA else text.replace("{}", grammar.ITEMS[i["id"]]["answer"])
+        answer = (EXTRA.get(i["id"]) or grammar.ITEMS.get(i["id"]))["answer"]
+        if i.get("chunks"):
+            out[i["id"]] = answer if answer.endswith("?") else answer + "."
+        else:
+            out[i["id"]] = text.replace("{}", answer)
     return out

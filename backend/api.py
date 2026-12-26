@@ -474,7 +474,7 @@ def get_ta_fang_bank() -> TaFangBank:
 
 @router.post("/ta-fang/answer", response_model=TaFangAnswerResult)
 def submit_ta_fang_answer(payload: TaFangAnswerSubmit) -> TaFangAnswerResult:
-    """猜词义、读关键句:判对错、记录。不发金币,不进错题本。"""
+    """猜词义、读关键句:判对错、记录。不发金币,不进错题本。补词组、仿写整句也走这里。"""
     if payload.item_id not in ta_fang.EXTRA:
         raise HTTPException(404, "unknown_item")
     correct = ta_fang.is_correct(payload.item_id, payload.user_answer)
@@ -489,4 +489,8 @@ def submit_ta_fang_answer(payload: TaFangAnswerSubmit) -> TaFangAnswerResult:
         book_remove=[],
     )
     state = _record_grammar_stats(int(correct), 1)
-    return TaFangAnswerResult(correct=correct, today_done=state["today_done"])
+    return TaFangAnswerResult(
+        correct=correct,
+        right_words=ta_fang.right_words(payload.item_id, payload.user_answer),
+        today_done=state["today_done"],
+    )

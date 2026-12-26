@@ -346,21 +346,23 @@ class TaFangItem(BaseModel):
     sentence: str       # "{}" 是空格;猜词义、读关键句没有空格,[[ ]] 标出要看的地方
     ask: str = ""       # 猜词义、读关键句的问题;填空题没有
     choices: list[str]
+    chunks: list[str] = []  # 仿写整句的词块 (有一块多余);有它时 sentence 是佳句,ask 是要写的中文
     clue: str           # 点错后的提示
     why: str            # 点对后的解析
     focus: bool = False # 练习卷上错过的考点,Unit 7 玩法里多出现
 
 
 class TaFangAnswerSubmit(BaseModel):
-    """猜词义、读关键句的答案 (填空题走 /api/grammar/answer)。"""
+    """有 ask 的题的答案:猜词义、读关键句、补词组、仿写整句 (填空题走 /api/grammar/answer)。"""
     item_id: str = Field(..., max_length=16)
-    user_answer: str = Field(..., max_length=60)
+    user_answer: str = Field(..., max_length=200)
     helped: bool = False
     elapsed_ms: int = Field(..., ge=0)
 
 
 class TaFangAnswerResult(BaseModel):
     correct: bool
+    right_words: int    # 仿写整句:从头连着对了几个词
     today_done: int
 
 

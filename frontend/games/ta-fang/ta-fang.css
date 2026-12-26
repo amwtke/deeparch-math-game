@@ -111,6 +111,20 @@
 .tf-flat .tf-dock{display:grid;grid-template-columns:1fr 1fr;gap:9px}.tf-flat .tf-dock .tf-btn{width:auto}
 .tf-flat .tf-panel{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}.tf-flat .tf-panel>div{grid-column:1/3}.tf-flat .tf-panel>img{display:none}
 .tf-flat .tf-board{left:12px;transform:none;width:calc(100% - 226px)}
+/* 仿写整句:木牌下面的拼句子面板 */
+.tf-build{position:absolute;top:174px;left:50%;transform:translateX(-50%);width:min(760px,calc(100% - 24px));padding:10px;display:grid;gap:10px;background:#f4e2bff2;border:4px solid;border-color:#fff6df #b98f55 #b98f55 #fff6df;box-shadow:0 0 0 3px var(--ink);z-index:3}
+.tf-build[hidden],.tf-build [hidden]{display:none}
+.tf-slots,.tf-tray{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;min-height:44px}
+.tf-slots{padding:6px;min-height:58px;background:#2c2433;box-shadow:inset 0 0 0 3px #c08a4e}
+.tf-chip{min-height:44px;padding:4px 12px;font:20px/1.2 "ZCOOL KuaiLe","PingFang SC",sans-serif;color:var(--ink);background:#fff;border:3px solid;border-color:#fff #c9a86e #c9a86e #fff;box-shadow:0 0 0 2px var(--ink);cursor:pointer;touch-action:manipulation}
+.tf-slots .tf-chip{background:var(--gold)}
+.tf-chip:focus-visible,.tf-type:focus-visible{outline:4px solid #fff;outline-offset:2px}
+.tf-type{width:100%;min-height:50px;padding:6px 12px;font:20px/1.3 "PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:#fff;border:3px solid var(--ink);border-radius:0;-webkit-user-select:text;user-select:text}
+.tf-send{display:flex;align-items:center;justify-content:space-between;gap:10px}
+@media(max-width:760px){.tf-build{top:180px;padding:8px;gap:8px}.tf-chip{font-size:17px;padding:4px 9px}.tf-send{font-size:15px}}
+@media(max-height:480px){.tf-build{top:134px;padding:5px;gap:5px}.tf-slots,.tf-tray{gap:5px;min-height:36px}.tf-slots{padding:4px;min-height:44px}.tf-chip{min-height:36px;font-size:15px;padding:2px 8px}.tf-type{min-height:40px}}
+.tf-flat .tf-build{left:12px;transform:none;width:calc(100% - 226px)}
+
 /* 猜词义、读关键句:句子长,字小一点才放得下 */
 .tf-ask-line .tf-line{font-size:22px}
 @media(max-width:760px){.tf-ask-line .tf-line{font-size:16px}}
