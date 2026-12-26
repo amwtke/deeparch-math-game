@@ -20,7 +20,7 @@ const LIVES = 10, WIN = 25, WIN_HELPED = 12, RESCUE = 60, EASE = .8; // 一次�
 // 点错扣宝石,最少扣到 0:第一次扣 WRONG 颗,同一道题里再点错乘 WRONG_GROW;这道题以后出现又点错,每回也再乘一次 (最多乘 WRONG_STEPS 回,免得扣到没法玩)
 const WRONG = 3, WRONG_GROW = 1.5, WRONG_STEPS = 4;
 const AGAIN = 3, NEED = 2; // 答错的题隔几道题再出现、要几次一下就点对才不再出现
-// 仿写整句:拼出来得 WIN_BUILD 颗,自己打出来得 WIN_TYPE 颗,这一波小动物的伤害再乘 TYPE_BOOST;写句子的时候大家都走得慢,时间乘 WRITE_SLOW
+// 仿写整句:拼出来得 WIN_BUILD 颗,自己打出来得 WIN_TYPE 颗,这一波小动物的伤害再乘 TYPE_BOOST;拼词块的时候大家都走得慢,时间乘 WRITE_SLOW;自己打字的时候完全停下来等
 const WIN_BUILD = 40, WIN_TYPE = 50, TYPE_BOOST = 1.5, WRITE_SLOW = .25;
 const TOWERS = {
   frog:    { name: '泡泡蛙', cost: 40,  range: 2.2, rate: .6,  dmg: 7,  tip: '吐泡泡，打得快' },
@@ -529,7 +529,7 @@ function drawBuild() {
   $.slots.hidden = $.tray.hidden = q.typing; $.type.hidden = !q.typing;
   const chip = (t, from, to) => { const b = el('button', 'tf-chip', t); b.type = 'button'; b.onclick = () => { if (q.busy || q.solved || game.paused) return; from.splice(from.indexOf(t), 1); to.push(t); q.tip = ''; SFX.move(q.put.length); ui(); }; return b; };
   $.slots.replaceChildren(...q.put.map(t => chip(t, q.put, q.tray))); $.tray.replaceChildren(...q.tray.map(t => chip(t, q.tray, q.put)));
-  $.btip.textContent = q.tip || (q.typing ? '自己打出整句，小动物会变强！' : '按顺序点词块，有一块用不上');
+  $.btip.textContent = q.tip || (q.typing ? '怪物停下来等你，慢慢打！打对了小动物会变强' : '按顺序点词块，有一块用不上');
 }
 on($.build, 'submit', e => { e.preventDefault(); send(); });
 function learned(q, text) {
@@ -666,7 +666,7 @@ function look(dt) { // 只管好看，不影响输赢
   cakeHit = Math.max(0, cakeHit - dt * 2); cake.rotation.y = yaw; cake.rotation.z = Math.sin(cakeHit * 18) * cakeHit * .08; gateGlow.material.color.setScalar(.92 + Math.sin(time * 3) * .08);
   if (!calm) clouds.forEach((m, i) => m.position.x = m.userData.x + Math.sin(time * .15 + i * 2) * .7); tiles.material.opacity = calm ? .55 : .5 + Math.sin(time * 5) * .16;
 }
-function advance(dt) { if (!game.paused && !game.over && !card) { let left = dt * (writing() ? WRITE_SLOW : game.speed); while (left > 1e-6 && !game.over) { const s = Math.min(.034, left); step(s); left -= s; } } look(dt); }
+function advance(dt) { if (!game.paused && !game.over && !card) { let left = dt * (!writing() ? game.speed : game.q.typing ? 0 : WRITE_SLOW); while (left > 1e-6 && !game.over) { const s = Math.min(.034, left); step(s); left -= s; } } look(dt); }
 const inst = { game, step, advance, startGame, sendWave, addTower, act, ui, squad, shoot, cellFree, toScreen, fit, upCost, wx, wz, LANE0: LANE[0], $, hold: false, draw: () => { placeSigns(); renderer.render(scene, cam); }, set pick(v) { pick = v; }, set chosen(v) { chosen = v; }, get bank() { return bank; },
   stop() { cancelAnimationFrame(raf); off.abort(); ro.disconnect(); hush(); ac?.close(); clearTimeout(noteTimer); scene.traverse(o => { o.geometry?.dispose(); }); renderer.dispose(); renderer.forceContextLoss(); root.remove(); } };
 function frame(now) { raf = requestAnimationFrame(frame); const dt = Math.min(.06, (now - last) / 1000 || 0); last = now; if (inst.hold) return; advance(dt); placeSigns(); music(); renderer.render(scene, cam); }
