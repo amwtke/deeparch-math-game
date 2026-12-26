@@ -17,6 +17,8 @@ from .models import (
     GrammarStageFinish, GrammarStageProgress, GrammarStageResult, GrammarUnlockAllRequest,
     ReadingAnswerResult, ReadingAnswerSubmit, ReadingBank, ReadingProgress,
     ReadingStageFinish, ReadingStageProgress, ReadingStageResult,
+    TaFangAnswerResult,
+    TaFangAnswerSubmit,
     TaFangBank,
 )
 
@@ -466,5 +468,25 @@ def finish_reading_stage(payload: ReadingStageFinish) -> ReadingStageResult:
 
 @router.get("/ta-fang/bank", response_model=TaFangBank)
 def get_ta_fang_bank() -> TaFangBank:
-    """塔防的英语题。判分用 POST /api/grammar/answer (mode='tafang'),加法用 POST /api/answer。"""
+    """塔防的英语题。填空题判分用 POST /api/grammar/answer (mode='tafang'),加法用 POST /api/answer。"""
     return TaFangBank(items=ta_fang.ITEMS)
+
+
+@router.post("/ta-fang/answer", response_model=TaFangAnswerResult)
+def submit_ta_fang_answer(payload: TaFangAnswerSubmit) -> TaFangAnswerResult:
+    """猜词义、读关键句:判对错、记录。不发金币,不进错题本。"""
+    if payload.item_id not in ta_fang.EXTRA:
+        raise HTTPException(404, "unknown_item")
+    correct = ta_fang.is_correct(payload.item_id, payload.user_answer)
+    db.record_grammar_answers(
+        [{
+            "item_id": payload.item_id, "stage_id": payload.item_id.split("-")[0], "mode": "tafang",
+            "user_answer": payload.user_answer.strip(), "correct": correct,
+            "perfect": correct and not payload.helped, "pred_misses": 0,
+            "cat_misses": int(payload.helped), "elapsed_ms": payload.elapsed_ms,
+        }],
+        book_add=[],
+        book_remove=[],
+    )
+    state = _record_grammar_stats(int(correct), 1)
+    return TaFangAnswerResult(correct=correct, today_done=state["today_done"])

@@ -60,7 +60,8 @@ def test_stage_sizes_and_pass_rule():
     sizes = {st["id"]: len(st["items"]) for st in grammar.STAGES}
     assert sizes == {"1A": 6, "1B": 5, "1C": 7, "1D": 7, "1E": 5, "1F": 6, "1G": 5,
                      "2A": 10, "2B": 10, "3": 10, "4A": 10, "4B": 10,
-                     "U5A": 7, "U5B": 7, "U5C": 10}
+                     "U5A": 7, "U5B": 7, "U5C": 10,
+                     "U7A": 10, "U7B": 10, "U7C": 10, "U7D": 10, "U7E": 7}
     assert grammar.max_wrong(5) == 1 and grammar.max_wrong(7) == 1
     assert grammar.max_wrong(10) == 2
 
@@ -75,10 +76,12 @@ def test_bank_endpoint(client):
     r = client.get("/api/grammar/bank")
     assert r.status_code == 200
     data = r.json()
-    assert [c["key"] for c in data["categories"]] == ["n", "adj", "adv", "v", "nf", "pron", "w", "conj"]
-    assert len(data["stages"]) == 15
-    assert data["groups"][0]["name"] == "试卷专练"      # 显示在关卡页最上面
-    assert [s["id"] for s in data["stages"] if s["open"]] == ["U5A", "U5B", "U5C"]
+    assert [c["key"] for c in data["categories"]] == ["n", "adj", "adv", "v", "nf", "pron", "w", "conj",
+                                                    "num", "wh"]
+    assert len(data["stages"]) == 20
+    assert [g["name"] for g in data["groups"]][:2] == ["第七单元", "试卷专练"]  # 显示在关卡页最上面
+    assert [s["id"] for s in data["stages"] if s["open"]] == [
+        "U5A", "U5B", "U5C", "U7A", "U7B", "U7C", "U7D", "U7E"]
     assert data["stages"][14]["kind"] == "passage" and data["stages"][14]["time_limit"] == 0
     assert data["tags"]["8"] == "连词"
     assert data["stages"][0]["kind"] == "drill" and data["stages"][0]["hints"] is True
@@ -142,7 +145,7 @@ def test_unlock_all_toggle(client):
 
 def test_paper_stages_are_always_open(client):
     p = client.get("/api/grammar/progress").json()
-    assert all(p["stages"][sid]["unlocked"] for sid in ("U5A", "U5B", "U5C"))
+    assert all(p["stages"][sid]["unlocked"] for sid in ("U5A", "U5B", "U5C", "U7A", "U7E"))
     assert p["stages"]["1B"]["unlocked"] is False       # 闯关线照旧要按顺序
 
 
@@ -157,6 +160,13 @@ def test_paper_track_has_its_own_next_stage(client):
     # 试卷专练过关不会顺带解锁闯关线
     p = client.get("/api/grammar/progress").json()
     assert p["passed_count"] == 3 and p["stages"]["1B"]["unlocked"] is False
+
+
+def test_unit7_stages_lead_to_each_other(client):
+    r = client.post("/api/grammar/stage", json={"stage_id": "U7A", "correct_count": 8})
+    assert r.json()["passed"] is True and r.json()["next_stage_id"] == "U7B"
+    r = client.post("/api/grammar/stage", json={"stage_id": "U7E", "correct_count": 7})
+    assert r.json()["next_stage_id"] is None
 
 
 def test_last_main_stage_does_not_lead_into_paper_track(client):

@@ -61,6 +61,7 @@ _DOING = sec(
 _BARE = sec(
     "用动词原形",
     ["can、must 这些情态动词的后面：can swim。",
+     "do、don't 的后面：Do you like …？Don't run。",
      "Let's 的后面：Let's go。"],
     [ex("My little brother can [[ride]] a bike. (ride)", "can 后面用原形，不加 s，不加 to。"),
      ex("Let's [[play]] chess after school. (play)", "let's 后面用原形。")],
@@ -126,6 +127,35 @@ _PRON_IT = sec(
      "I think、People think 的后面也一样用 it。"],
     [ex("[[It]] is important to drink water every day.", "每天喝水很重要。句首要大写。"),
      ex("I think [[it]] is hard to get up early in winter.", "I think 后面跟的小句子缺主语，填 it。")],
+)
+
+_NUM = sec(
+    "“几个”还是“第几”",
+    ["说“几个”，用 one、two、three，后面的名词常用复数：three gifts。",
+     "说“第几”，用 first、second、third，前面常有 the：the third gift。",
+     "前面已经有 my、his、Tom's，就不再用 the：my first class。"],
+    [ex("Lucy has [[two]] brothers. (two)", "说“有几个”，用 two。"),
+     ex("Turn to the [[second]] page, please. (two)", "说“第几页”，用 second。")],
+)
+_NUM_SPELL = sec(
+    "“第几”怎么写",
+    ["一、二、三单独记：first、second、third。",
+     "其他的一般加 th：sixth、seventh、tenth。",
+     "要小心的：five → fifth，twelve → twelfth，nine → ninth，eight → eighth。",
+     "几十：把 y 变成 ie 再加 th：twenty → twentieth。",
+     "几十几：只变最后一个词：twenty-one → twenty-first。"],
+    [ex("August is the [[eighth]] month. (eight)", "eight 只加 h。"),
+     ex("It is Grandma's [[seventieth]] birthday. (seventy)", "y 变 ie，再加 th。")],
+)
+_WH = sec(
+    "看回答，选疑问词",
+    ["when 问时间，where 问地方，who 问人，why 问原因，what 问“什么”。",
+     "how old 问年龄，how much 问价格，how many 问数量（后面跟复数名词）。",
+     "怎么认：先看回答说的是什么，再选疑问词。"],
+    [ex("[[When]] is Children's Day? It's on 1st June.", "回答是日期，用 When。"),
+     ex("[[How much]] is the red pen? It's 5 yuan.", "回答是价格，用 How much。"),
+     ex("[[How many]] books do you have? I have twenty.", "回答是数量，用 How many。"),
+     ex("[[Where]] is my schoolbag? It's under the chair.", "回答是地方，用 Where。")],
 )
 
 _SV_AGREE = [
@@ -302,6 +332,17 @@ GRAMMAR: dict[str, Entry] = {
         _CONJ_FOUR, _CONJ_CARE,
     ),
 
+    "cat:num": entry(
+        "数词",
+        "数词有两种：one、two、three 说“几个”，first、second、third 说“第几”。",
+        _NUM, _NUM_SPELL,
+    ),
+    "cat:wh": entry(
+        "疑问词",
+        "问句开头的词，告诉别人你想问什么：时间、地方、人，还是价格。",
+        _WH,
+    ),
+
     # ------------------------------------------------------------ 第三步
     "form": entry(
         "形式",
@@ -322,7 +363,7 @@ GRAMMAR: dict[str, Entry] = {
         sec("变成名词",
             ["表示“人”，加 er / or：teach → teacher，visit → visitor，report → reporter。",
              "以 e 结尾只加 r：write → writer，drive → driver。run → runner（双写 n）。",
-             "要单独记的：live → life。",
+             "要单独记的：live → life，sell → sale，celebrate → celebration。",
              "变完再看单复数：many、two、different 后面加 s。"],
             [ex("My uncle is a taxi [[driver]]. (drive)"),
              ex("Many [[visitors]] come to the zoo on weekends. (visit)", "many 后面用复数。")]),
@@ -343,7 +384,7 @@ GRAMMAR: dict[str, Entry] = {
     ),
     "tag:3": entry(
         "-ing 和 -ed",
-        "interest、excite、relax、bore 这几个词都有两种形容词。"
+        "interest、excite、relax、bore、surprise 这几个词都有两种形容词。"
         "说事物用 -ing，说人的感受用 -ed。",
         sec("怎么选",
             ["-ing：“让人觉得……的”，说的是事情、东西。",
@@ -354,11 +395,13 @@ GRAMMAR: dict[str, Entry] = {
              ex("Tom is [[interested]] in science. (interest)", "说的是 Tom，用 -ed。"),
              ex("It is [[interesting]] to visit the museum. (interest)", "说的是“参观博物馆”这件事，用 -ing。"),
              ex("We feel [[relaxed]] after the walk. (relax)", "说的是 We 的感受，用 -ed。")]),
-        sec("四对词",
+        sec("五对词",
             ["interesting 有趣的 —— interested 感兴趣的",
              "exciting 令人激动的 —— excited 激动的",
              "relaxing 令人放松的 —— relaxed 放松的",
-             "boring 无聊的 —— bored 觉得无聊的"]),
+             "boring 无聊的 —— bored 觉得无聊的",
+             "surprising 让人吃惊的 —— surprised 感到吃惊的",
+             "surprise 是名词“惊喜”：give her a surprise，a surprise party。"]),
     ),
     "tag:4": entry(
         "主谓一致",
@@ -385,6 +428,31 @@ GRAMMAR: dict[str, Entry] = {
         "连词",
         "空格的前面和后面各是一句完整的话，中间就要连词。用哪一个，看两句话是什么关系。",
         _CONJ_FOUR, _CONJ_CARE,
+    ),
+    "tag:9": entry(
+        "序数词",
+        "first、second、third 这些表示“第几”的词，叫序数词。",
+        _NUM, _NUM_SPELL,
+    ),
+    "tag:10": entry(
+        "特殊疑问词",
+        "when、where、who、how much 这些词放在问句开头。用哪一个，看回答就知道。",
+        _WH,
+    ),
+    "tag:11": entry(
+        "词义和拼写",
+        "括号里给的是中文意思。先想起这个英语词，再一个字母一个字母写对。",
+        sec("容易弄混的词",
+            ["price 是价格，prize 是奖品。",
+             "sell 是动词“卖”，sale 是名词“减价”，buy 是“买”。",
+             "gift 是礼物，wish 是愿望，idea 是主意，hope 是希望。",
+             "mark 是分数，也可以是记号。"],
+            [ex("What is the [[price]] of the ruler? (价格)"),
+             ex("I have a good [[idea]] for the weekend. (主意)")]),
+        sec("长的词分段记",
+            ["celebrate：ce-le-brate。",
+             "language：lan-guage。",
+             "surprise：sur-prise，中间有两个 r，一前一后。"]),
     ),
 }
 

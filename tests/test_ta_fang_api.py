@@ -14,15 +14,19 @@ from backend import grammar, ta_fang
 
 @pytest.mark.parametrize("item", ta_fang.ITEMS, ids=lambda i: i["id"])
 def test_item_has_one_right_choice(item):
-    assert item["sentence"].count("{}") == 1
+    extra = item["id"] in ta_fang.EXTRA  # 猜词义、读关键句:没有空格,有问题和 [[ ]]
+    assert item["sentence"].count("{}") == (0 if extra else 1)
+    assert item["sentence"].count("[[") == item["sentence"].count("]]")
+    assert bool(item.get("ask")) == extra == ("[[" in item["sentence"])
     assert len({grammar.normalize(c) for c in item["choices"]}) == 3
-    assert [grammar.is_correct(item["id"], c) for c in item["choices"]].count(True) == 1
+    judge = ta_fang.is_correct if extra else grammar.is_correct
+    assert [judge(item["id"], c) for c in item["choices"]].count(True) == 1
     assert item["clue"] and item["why"]
 
 
 def test_every_drill_sentence_is_used():
     drills = {i["id"] for s in grammar.STAGES if s["kind"] == "drill" for i in s["items"]}
-    assert {i["id"] for i in ta_fang.ITEMS} == drills
+    assert {i["id"] for i in ta_fang.ITEMS} == drills | set(ta_fang.EXTRA)
 
 
 def test_every_sentence_has_an_up_to_date_recording():
@@ -32,12 +36,21 @@ def test_every_sentence_has_an_up_to_date_recording():
     assert {p.stem for p in voice.glob("*.mp3")} == set(recorded)
 
 
+def test_unit7_repeats_the_points_missed_on_paper():
+    unit7 = [i for i in ta_fang.ITEMS if i["id"].startswith("U7")]
+    focus = {i["id"] for i in unit7 if i["focus"]}
+    assert len(unit7) == 75 and len(focus) == 34
+    assert {"U7A-0", "U7B-0"} <= focus and "U7E-0" not in focus
+    assert not any(i["focus"] for i in ta_fang.ITEMS if not i["id"].startswith("U7"))
+
+
 def test_bank(client):
     r = client.get("/api/ta-fang/bank")
     assert r.status_code == 200
     items = r.json()["items"]
     assert len(items) == len(ta_fang.ITEMS)
     assert "answer" not in items[0]
+    assert next(i for i in items if i["id"] == "U7A-0")["focus"] is True
 
 
 def _answer(client, text):
@@ -55,3 +68,15 @@ def test_answers_count_for_today_and_wrong_ones_go_to_the_book(client):
     right = _answer(client, "quickly")
     assert right["correct"] and right["today_done"] == 2
     assert client.get("/api/state").json()["total_coins"] == 0  # 英语不发金币
+
+
+def test_meaning_and_reading_questions_are_judged_without_the_book(client):
+    def answer(text):
+        return client.post("/api/ta-fang/answer", json={
+            "item_id": "U7W-0", "user_answer": text, "elapsed_ms": 3000}).json()
+    assert answer("生日礼物") == {"correct": False, "today_done": 1}
+    assert answer("庆祝活动") == {"correct": True, "today_done": 2}
+    assert client.get("/api/grammar/progress").json()["book"] == []
+    assert client.get("/api/state").json()["total_coins"] == 0
+    r = client.post("/api/ta-fang/answer", json={"item_id": "1A-0", "user_answer": "my", "elapsed_ms": 0})
+    assert r.status_code == 404

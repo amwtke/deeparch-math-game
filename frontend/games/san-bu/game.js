@@ -94,7 +94,7 @@
     explain(['pred']);
   }
 
-  // 词性:总览 + 八类词,一页讲全
+  // 词性:总览 + 每一类词,一页讲全
   function explainCats() {
     explain(['cat'].concat(CATS.map(c => 'cat:' + c.key)), '词性');
   }
@@ -274,7 +274,7 @@
     });
 
     wrap.appendChild(el('p', { class: 'sb-fine' }, [
-      '过关标准：5 到 7 个空的关卡最多错 1 个，10 个空的关卡最多错 2 个。过关后解锁下一关；试卷专练不用解锁。',
+      '过关标准：5 到 7 个空的关卡最多错 1 个，10 个空的关卡最多错 2 个。过关后解锁下一关；第七单元和试卷专练不用解锁。',
       el('button', { type: 'button', class: 'sb-link', onclick: toggleUnlockAll },
         progress.unlock_all ? '恢复按顺序解锁' : '家长：全部解锁'),
     ]));
