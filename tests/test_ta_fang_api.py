@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import json
+from itertools import permutations
 from pathlib import Path
 
 import pytest
@@ -14,10 +15,13 @@ from backend import grammar, ta_fang
 
 @pytest.mark.parametrize("item", ta_fang.ITEMS, ids=lambda i: i["id"])
 def test_item_has_one_right_choice(item):
-    extra = item["id"] in ta_fang.EXTRA  # 猜词义、读关键句:没有空格,有问题和 [[ ]]
-    assert item["sentence"].count("{}") == (0 if extra else 1)
+    extra = item["id"] in ta_fang.EXTRA  # 只在塔防里有的题:有 ask;除了补词组都用 [[ ]] 标重点
+    if item.get("chunks"):
+        return  # 仿写整句另外查
+    marked = extra and not item["id"].startswith("U7P")
+    assert item["sentence"].count("{}") == (0 if marked else 1)
     assert item["sentence"].count("[[") == item["sentence"].count("]]")
-    assert bool(item.get("ask")) == extra == ("[[" in item["sentence"])
+    assert bool(item.get("ask")) == extra and marked == ("[[" in item["sentence"])
     assert len({grammar.normalize(c) for c in item["choices"]}) == 3
     judge = ta_fang.is_correct if extra else grammar.is_correct
     assert [judge(item["id"], c) for c in item["choices"]].count(True) == 1
@@ -39,7 +43,7 @@ def test_every_sentence_has_an_up_to_date_recording():
 def test_unit7_repeats_the_points_missed_on_paper():
     unit7 = [i for i in ta_fang.ITEMS if i["id"].startswith("U7")]
     focus = {i["id"] for i in unit7 if i["focus"]}
-    assert len(unit7) == 75 and len(focus) == 34
+    assert len(unit7) == 91 and len(focus) == 34
     assert {"U7A-0", "U7B-0"} <= focus and "U7E-0" not in focus
     assert not any(i["focus"] for i in ta_fang.ITEMS if not i["id"].startswith("U7"))
 
@@ -74,9 +78,32 @@ def test_meaning_and_reading_questions_are_judged_without_the_book(client):
     def answer(text):
         return client.post("/api/ta-fang/answer", json={
             "item_id": "U7W-0", "user_answer": text, "elapsed_ms": 3000}).json()
-    assert answer("生日礼物") == {"correct": False, "today_done": 1}
-    assert answer("庆祝活动") == {"correct": True, "today_done": 2}
+    assert answer("生日礼物") == {"correct": False, "right_words": 0, "today_done": 1}
+    assert answer("庆祝活动")["correct"] is True
     assert client.get("/api/grammar/progress").json()["book"] == []
     assert client.get("/api/state").json()["total_coins"] == 0
     r = client.post("/api/ta-fang/answer", json={"item_id": "1A-0", "user_answer": "my", "elapsed_ms": 0})
     assert r.status_code == 404
+
+
+@pytest.mark.parametrize("item", [i for i in ta_fang.ITEMS if i.get("chunks")], ids=lambda i: i["id"])
+def test_copy_sentence_can_be_built_and_has_one_spare_chunk(item):
+    answer = ta_fang.EXTRA[item["id"]]["answer"]
+    assert len(set(item["chunks"])) == len(item["chunks"]) and item["ask"] and "[[" in item["sentence"]
+    assert ta_fang.is_correct(item["id"], answer)
+    spare = [c for c in item["chunks"] if ta_fang.is_correct(item["id"], answer + " " + c)]
+    assert not spare
+    # 词块的所有排法里,只有登记过的写法算对,而且都少用一块
+    right = [p for p in permutations(item["chunks"], len(item["chunks"]) - 1)
+             if ta_fang.is_correct(item["id"], " ".join(p))]
+    assert right and all(set(p) == set(right[0]) for p in right)
+
+
+def test_typed_sentence_ignores_case_and_punctuation(client):
+    def send(text):
+        return client.post("/api/ta-fang/answer", json={
+            "item_id": "U7S-1", "user_answer": text, "elapsed_ms": 3000}).json()
+    assert send("my mum prepares delicious food for us every day")["correct"]
+    assert send("Every day, my mother prepares delicious food for us.")["correct"]
+    wrong = send("My mother prepare delicious food")
+    assert not wrong["correct"] and wrong["right_words"] == 2

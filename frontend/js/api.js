@@ -32,7 +32,7 @@ const Api = {
   submitGrammarPassage: (payload) => apiPost('/api/grammar/passage', payload),
   setGrammarUnlockAll: (enabled) => apiPost('/api/grammar/unlock-all', { enabled }),
 
-  // 蛋糕保卫战 (ta-fang) 的英语题;填空题判分用 submitGrammarAnswer,猜词义和读关键句用 submitTaFangAnswer
+  // 蛋糕保卫战 (ta-fang) 的英语题;填空题判分用 submitGrammarAnswer,有 ask 的题用 submitTaFangAnswer
   getTaFangBank: () => apiGet('/api/ta-fang/bank'),
   submitTaFangAnswer: (payload) => apiPost('/api/ta-fang/answer', payload),
 
