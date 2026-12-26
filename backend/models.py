@@ -343,11 +343,25 @@ class ReadingStageResult(BaseModel):
 class TaFangItem(BaseModel):
     """塔防里的一道英语题:句子怪身上的句子 + 单词怪背的三个词 (一个对的)。"""
     id: str             # 三步闯关的题号,如 "1C-4"
-    sentence: str       # "{}" 是空格
+    sentence: str       # "{}" 是空格;猜词义、读关键句没有空格,[[ ]] 标出要看的地方
+    ask: str = ""       # 猜词义、读关键句的问题;填空题没有
     choices: list[str]
     clue: str           # 点错后的提示
     why: str            # 点对后的解析
     focus: bool = False # 练习卷上错过的考点,Unit 7 玩法里多出现
+
+
+class TaFangAnswerSubmit(BaseModel):
+    """猜词义、读关键句的答案 (填空题走 /api/grammar/answer)。"""
+    item_id: str = Field(..., max_length=16)
+    user_answer: str = Field(..., max_length=60)
+    helped: bool = False
+    elapsed_ms: int = Field(..., ge=0)
+
+
+class TaFangAnswerResult(BaseModel):
+    correct: bool
+    today_done: int
 
 
 class TaFangBank(BaseModel):

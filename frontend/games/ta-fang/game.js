@@ -404,9 +404,10 @@ function step(dt) {
     game.running = false; game.wave++; game.ease = 1; if (game.wave >= WAVES.length) { finish(true); return; } const bonus = 10 + 2 * (game.wave - 1); game.gems += bonus; SFX.clear(); pop(new THREE.Vector3(0, 1, 0), `挡住啦！+${bonus}`); keep(); ui();
   }
 }
+const whole = (q, text) => (q.it ? q.line.replace(/ *\([^)]*\)|\[\[|\]\]/g, '') : q.line).replace('{}', text); // 填好答案的整句
 function wrongText() { // 错得最多的三道题，写上答案
   const top = [...game.wrongs.values()].filter(w => w.times && w.answer).sort((x, y) => y.times - x.times).slice(0, 3); if (!top.length) return '';
-  return '\n再看看：' + top.map(({ base, answer }) => (base.it ? base.line.replace(/ *\([^)]*\)/, '') : base.line).replace('{}', answer)).join('\n');
+  return '\n再看看：' + top.map(({ base, answer }) => whole(base, answer) + (base.it?.ask ? `（${answer}）` : '')).join('\n');
 }
 // 没有“输”：蛋糕吃光就送宝石、补满草莓，这一波再来一次
 function finish(win) {
@@ -422,7 +423,7 @@ const shuffle = a => { for (let i = a.length; i-- > 1;) { const j = rand(i + 1);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 let board = null; // 答完以后还要在木牌上留一会儿的题
 const isEn = m => !MODES[m].ask;
-const myItems = () => bank.filter(it => it.id.startsWith(MODES[game.mode].unit || ''));
+const myItems = () => bank.filter(it => MODES[game.mode].unit ? it.id.startsWith(MODES[game.mode].unit) : !it.ask); // 猜词义、读关键句 (有 ask 的) 只在单元玩法里出
 function dealItems() { // 从末尾开始出:简单的放末尾
   const all = shuffle(myItems());
   if (MODES[game.mode].unit) { // 错过的考点上半轮、下半轮各出一次,其余的只出一次
@@ -469,6 +470,7 @@ function release(q) { for (const m of [...q.words, q.reader]) { m.sign?.remove()
 function missed(q) { q.solved = q.missed = true; comeBack(q, 1); game.wait = Math.max(game.wait, 2); release(q); ui(); }
 async function judge(q, text) {
   const ms = Math.round(performance.now() - q.since), api = window.Api;
+  if (q.it?.ask) return api.submitTaFangAnswer({ item_id: q.it.id, user_answer: text, helped: q.helped, elapsed_ms: ms });
   if (isEn(game.mode)) return api.submitGrammarAnswer({ item_id: q.it.id, user_answer: text, mode: 'tafang', pred_misses: 0, cat_misses: q.helped ? 1 : 0, elapsed_ms: ms });
   return api.submitAnswer({ a: q.a, b: q.b, user_answer: +text, elapsed_ms: ms, used_hint: q.helped, current_combo: game.combo });
 }
@@ -494,12 +496,17 @@ function fine(q, m) { // 点错扣宝石；存档点也一起扣，重来时不�
 function hitWord(m) { // 打中了：词飞进句子里，护盾破
   const q = m.q, p = m.g.position.clone().setY(.6); burst(p, 40, PARTY, 3.6, .15); window.Audio?.correct?.(); const s = m.sign; leave(m); release(q); q.filled = true;
   game.gems += q.got; if (saved) { saved.gems += q.got; saved.right = game.right; } game.wait = Math.max(game.wait, 3); pop(p, `+${q.got}`); ui();
-  const to = $.line.querySelector('.tf-gap'); if (s && to && !calm) { const R = root.getBoundingClientRect(), T = to.getBoundingClientRect(), f = el('div', 'tf-sign tf-yes tf-fly', m.text), [x, y] = toScreen(p); root.append(f); f.animate([{ transform: `translate(${x}px,${y}px) translate(-50%,-50%) scale(1.3)` }, { transform: `translate(${T.left - R.left + T.width / 2}px,${T.top - R.top + T.height / 2}px) translate(-50%,-50%)` }], { duration: 480, easing: 'ease-in' }).onfinish = () => f.remove(); }
-  if (q.it) say(q.it.id, q.line.replace('{}', m.text).replace(/ *\([^)]*\)/, ''));
+  const to = $.line.querySelector('.tf-gap,.tf-key'); if (s && to && !calm) { const R = root.getBoundingClientRect(), T = to.getBoundingClientRect(), f = el('div', 'tf-sign tf-yes tf-fly', m.text), [x, y] = toScreen(p); root.append(f); f.animate([{ transform: `translate(${x}px,${y}px) translate(-50%,-50%) scale(1.3)` }, { transform: `translate(${T.left - R.left + T.width / 2}px,${T.top - R.top + T.height / 2}px) translate(-50%,-50%)` }], { duration: 480, easing: 'ease-in' }).onfinish = () => f.remove(); }
+  if (q.it) say(q.it.id, whole(q, m.text));
 }
 function drawBoard() {
-  const q = board; $.board.classList.toggle('tf-ok', !!q?.filled); $.help.hidden = !q || q.solved || (q.helped && !!q.it); $.line.classList.toggle('tf-num', !!q && !q.it);
+  const q = board; $.board.classList.toggle('tf-ok', !!q?.filled); $.board.classList.toggle('tf-ask-line', !!q?.it?.ask); $.help.hidden = !q || q.solved || (q.helped && !!q.it); $.line.classList.toggle('tf-num', !!q && !q.it);
   if (!q) { $.line.textContent = hintText(); $.sub.textContent = ''; return; }
+  if (q.it?.ask) { // 猜词义:词一直标黄;读关键句:要提示或答对了才标出线索
+    const show = q.it.id.startsWith('U7W') || q.helped || q.filled;
+    $.line.replaceChildren(...q.line.split(/\[\[|\]\]/).map((t, i) => i % 2 && show ? el('span', 'tf-key', t) : t));
+    $.sub.textContent = q.filled ? `${q.hit.text}。${q.it.why}` : q.missed ? '没关系，这道题等会儿再来' : pick ? '点亮亮的草地，放下小动物' : q.it.ask + (q.helped ? ' ' + q.clue : ''); return;
+  }
   const [l, r] = q.line.split('{}'); $.line.replaceChildren(l, el('span', 'tf-gap', q.filled ? q.hit.text : '?'), r);
   $.sub.textContent = q.filled ? (q.it ? q.it.why : '答对啦！' + (q.coins ? `金币 +${q.coins}` : '')) : q.missed ? '没关系，这道题等会儿再来' : pick ? '点亮亮的草地，放下小动物' : q.helped ? q.clue : q.again ? '这道题又来啦，这次点对它！' : '哪只怪物背着对的？点它！';
 }
