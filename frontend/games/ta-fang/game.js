@@ -473,7 +473,7 @@ function squad() {
     const s = m.sign = el('button', 'tf-sign' + (isEn(game.mode) ? '' : ' tf-num'), text); s.onpointerdown = e => { e.preventDefault(); shoot(m); }; s.onclick = e => { if (!e.detail) shoot(m); }; $.signs.append(s); place(m);
   });
   if (q.it?.chunks.length) { // 仿写整句:一只怪物走在前面,词块在木牌下面拼
-    const m = spawn('word'); m.q = q; m.shield = true; q.words.push(m); q.tray = shuffle([...q.it.chunks]); q.put = []; q.tip = ''; $.type.value = '';
+    const m = spawn('word'); m.q = q; m.shield = true; q.words.push(m); q.tray = shuffle([...q.it.chunks]); q.put = []; q.tip = q.why = ''; q.tried = new Set(); $.type.value = '';
   }
   const r = q.reader = spawn('reader'); r.d = -.2 - q.words.length * GAP; r.q = q; r.shield = true; r.dome = new THREE.Mesh(SHIELD, shieldMat); r.dome.scale.set(1.15, 1.2, .95); r.dome.position.y = .56; r.g.add(r.dome); place(r);
   if (q.it && ac && !muted()) loadClip(q.it.id); // 先把这句的录音取好
@@ -505,10 +505,12 @@ function cheer(q, m, r, gems) { // 答对了：所有小动物一起扔星星
 /* ---------- 仿写整句：点词块拼，或者自己打 ---------- */
 const writing = () => !!game.q?.tray && !game.q.solved && game.q.reader.d > .3;
 const wordsIn = t => t.trim().split(/\s+/).length;
+const plain = t => t.toLowerCase().replace(/[‘’]/g, "'").replace(/[^a-z0-9']+/g, ' ').trim(); // 和后端一样,大小写、标点不算改动,撇号算 (they d → they'd)
 async function send() {
   const q = game.q; if (!q?.tray || q.solved || q.busy || game.paused || game.over || card) return;
   const typed = q.typing, text = typed ? $.type.value.trim() : q.put.join(' '), m = q.words[0];
   if (!text) { q.tip = typed ? '先把句子打出来' : '先点下面的词块'; ui(); return; }
+  if (q.tried.has(plain(text))) { q.tip = '改一改再发射！' + q.why; SFX.no(); ui(); return; } // 错的句子没改就再点:不提交,免得连点记成好多道错题
   q.busy = true; let r;
   try { r = await window.Api.submitTaFangAnswer({ item_id: q.it.id, user_answer: text, helped: q.helped, elapsed_ms: Math.round(performance.now() - q.since) }); } catch (e) { console.error('判题失败', e); q.busy = false; if (!off.signal.aborted) { q.tip = '连不上服务器，再点一次试试'; ui(); } return; }
   q.busy = false; if (off.signal.aborted || q.solved || m.gone) return;
@@ -516,13 +518,13 @@ async function send() {
     m.text = text; if (typed) { $.type.blur(); game.boost = TYPE_BOOST; }
     cheer(q, m, r, q.helped ? WIN_HELPED : typed ? WIN_TYPE : WIN_BUILD); return;
   }
-  game.combo = 0; q.helped = true; m.hit = .16; window.Audio?.wrong?.();
+  game.combo = 0; q.helped = true; m.hit = .16; window.Audio?.wrong?.(); q.tried.add(plain(text));
   if (typed) { comeBack(q, 1).times++; q.tip = r.right_words ? `前面 ${r.right_words} 个词对了，后面再看看` : '从第一个词开始，再看看'; } // 自己打的难,不扣宝石
   else { // 前面对的留着,从第一块不对的开始收回来
     fine(q, m); let n = 0, w = 0; while (n < q.put.length && (w += wordsIn(q.put[n])) <= r.right_words) n++;
-    q.tray.push(...q.put.splice(n)); q.tip = n ? '前面对了，后面再想想' : q.clue;
+    q.tray.push(...q.put.splice(n)); q.tip = n ? '前面对了，后面再想想' : q.clue; if (n) q.tried.add(plain(q.put.join(' '))); // 剩下的半句也不用再交
   }
-  ui();
+  q.why = q.tip; ui();
 }
 function drawBuild() {
   const q = game.q, open = !!q?.tray && board === q && !q.solved && !pick && !game.demo; $.build.hidden = !open; if (!open) return;
