@@ -21,7 +21,7 @@ const LIVES = 10, WIN = 25, WIN_HELPED = 12, RESCUE = 60, EASE = .8; // 一次�
 const WRONG = 3, WRONG_GROW = 1.5, WRONG_STEPS = 4;
 const AGAIN = 3, NEED = 2; // 答错的题隔几道题再出现、要几次一下就点对才不再出现
 // 仿写整句:拼出来得 WIN_BUILD 颗,自己打出来得 WIN_TYPE 颗,这一波小动物的伤害再乘 TYPE_BOOST;拼词块的时候大家都走得慢,时间乘 WRITE_SLOW;自己打字的时候完全停下来等
-const WIN_BUILD = 40, WIN_TYPE = 50, TYPE_BOOST = 1.5, WRITE_SLOW = .25;
+const WIN_BUILD = 40, WIN_TYPE = 50, TYPE_BOOST = 1.5, WRITE_SLOW = .125;
 const TOWERS = {
   frog:    { name: '泡泡蛙', cost: 40,  range: 2.2, rate: .6,  dmg: 7,  tip: '吐泡泡，打得快' },
   penguin: { name: '雪糕鹅', cost: 50,  range: 2.1, rate: 1.1, dmg: 6,  slow: 1.8, tip: '扔雪糕，怪物变慢' },
