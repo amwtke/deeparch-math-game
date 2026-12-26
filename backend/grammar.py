@@ -24,6 +24,8 @@ CATEGORIES = [
     ("pron", "代词", "pron.", "my、yours、it"),
     ("w", "冠词或介词", "小词", "a、an、the、up"),
     ("conj", "连词", "conj.", "and、but、so、because"),
+    ("num", "数词", "num.", "one、first"),
+    ("wh", "疑问词", "疑问", "when、how much"),
 ]
 CATEGORY_KEYS = {c[0] for c in CATEGORIES}
 
@@ -37,6 +39,9 @@ TAGS = {
     6: "it 作形式主语",
     7: "小词与搭配",
     8: "连词",
+    9: "序数词",
+    10: "特殊疑问词",
+    11: "词义和拼写",
 }
 RULES = {
     1: "后面有名词，用 my、your 这一类；后面没有名词，用 mine、yours 这一类。",
@@ -44,11 +49,14 @@ RULES = {
     3: "说事物用 -ing，说人的感受用 -ed。",
     4: "先找主语的中心词，再定单数还是复数。",
     5: "看前面的词：want、hope、learn、time 后面用 to do；enjoy 和介词后面用 doing；"
-       "can、let's 后面用原形。",
+       "can、do、let's 后面用原形。",
     6: "is 前面缺主语，后面是“形容词 + to do”，填 it。",
     7: "想一想固定搭配，或者冠词 a、an、the。",
     8: "看前后两句话的关系：先原因后结果用 so，先结果后原因用 because，"
        "意思相反用 but，并列用 and。",
+    9: "“第几”用序数词 first、second、third……，“几个”用 one、two、three……。",
+    10: "先看回答说的是什么：时间、地方、人、原因、年龄、价格还是数量。",
+    11: "括号里是中文意思，想一想英语怎么说，再把每个字母写对。",
 }
 
 NOPRED = "句子里没有别的动词，这个空就是谓语。"
@@ -340,11 +348,123 @@ _ROWS: dict[str, list[tuple[str, str, str, str, int, str, str]]] = {
         ("Now Monica {} (sing) in the music club every Tuesday.", "", "v", "sings", 4,
          NOPRED, "主语 Monica 是第三人称单数，every Tuesday 提示一般现在时，用 sings。"),
     ],
+
+    # ---- 第七单元 Happy Birthday! 专练。考点来自孩子的练习卷,句子是照着改写的 ----
+    "U7A": [
+        ("I want to give my dad a {} (surprise).", "want", "n", "surprise", 2,
+         "空格在 a 的后面，要名词。",
+         "surprise 本身就是名词“惊喜”，不用变。give sb. a surprise 是“给某人一个惊喜”。"),
+        ("We are {} (surprise) at the big cake.", "are", "adj", "surprised", 3,
+         "空格在 are 的后面，说的是 We 的感受。", "说人的感受用 -ed：be surprised at 是“对……感到吃惊”。"),
+        ("The news is very {} (surprise).", "is", "adj", "surprising", 3,
+         "空格在 is very 的后面，说的是 news。", "说事物用 -ing：surprising，“让人吃惊的”。"),
+        ("Let's have a {} (surprise) party for Grandma.", "let's|have", "n", "surprise", 2,
+         "“惊喜派对”是固定的说法，用名词。", "a surprise party 是“惊喜派对”，surprise 不用变。"),
+        ("To my {} (surprise), the dog can dance.", "can|dance", "n", "surprise", 2,
+         "空格在 my 的后面，要名词。", "to my surprise 是“让我吃惊的是”，surprise 用名词。"),
+        ("The gift makes Mum {} (surprise).", "makes", "adj", "surprised", 3,
+         "句子已经有谓语 makes，空格说的是 Mum 的感受。",
+         "make sb. + 形容词，“让某人觉得……”。说人的感受用 -ed：surprised。"),
+        ("How do you {} (celebration) your birthday?", "do", "nf", "celebrate", 5,
+         "句子里已经有 do，空格要动词原形。",
+         "celebration 是名词“庆祝活动”，动词是 celebrate。前面有 do，用原形。"),
+        ("We have a big {} (celebrate) every New Year.", "have", "n", "celebration", 2,
+         "空格在 a big 的后面，要名词。", "celebrate 是动词“庆祝”，名词是 celebration。"),
+        ("It is fun {} (celebrate) Grandpa's birthday together.", "is", "nf", "to celebrate", 5,
+         "句子已经有谓语 is，celebrate 不能再当谓语。", "It is + 形容词 + to do，填 to celebrate。"),
+        ("My aunt always {} (celebrate) the Spring Festival at home.", "", "v", "celebrates", 4,
+         NOPRED, "主语 My aunt 是第三人称单数，用 celebrates。"),
+    ],
+    "U7B": [
+        ("My classroom is on the {} (one) floor.", "is", "num", "first", 9,
+         "空格在 the 的后面、floor 的前面，说的是“第几层”。", "“第一”用序数词 first。the first floor 是“第一层”。"),
+        ("December is the {} (twelve) month of the year.", "is", "num", "twelfth", 9,
+         "空格在 the 的后面，说的是“第几个月”。", "“第十二”是 twelfth：把 ve 变成 f，再加 th。"),
+        ("There are {} (twelfth) months in a year.", "are", "num", "twelve", 9,
+         "空格在 months 的前面，说的是“有几个月”。", "说“几个”用基数词 twelve，别拼成 tweleve。"),
+        ("Friday is the {} (five) school day of the week.", "is", "num", "fifth", 9,
+         "空格在 the 的后面，说的是“第几天”。", "“第五”是 fifth：把 ve 变成 f，再加 th。"),
+        ("Today is my sister's {} (nine) birthday.", "is", "num", "ninth", 9,
+         "空格在 birthday 的前面，说的是“第几个生日”。", "“第九”是 ninth：去掉 e，再加 th。"),
+        ("This is my {} (two) visit to Wuhan.", "is", "num", "second", 9,
+         "空格在单数名词 visit 的前面，说的是“第几次”。", "“第二”是 second。前面有 my，就不用 the 了。"),
+        ("The {} (three) gift is from my cousin.", "is", "num", "third", 9,
+         "gift 是单数，说的是“第几件礼物”。", "“第三”是 third。一、二、三要单独记：first、second、third。"),
+        ("Grandpa's {} (eighty) birthday is next week.", "is", "num", "eightieth", 9,
+         "空格在 birthday 的前面，说的是“第几个生日”。", "“第八十”是 eightieth：把 y 变成 ie，再加 th。"),
+        ("Our sports day is {} 12th November.", "is", "w", "on", 7,
+         "空格后面是具体的某一天。", "具体的某一天前面用 on：on 12th November。"),
+        ("My birthday is {} October.", "is", "w", "in", 7,
+         "空格后面只有月份，没有哪一天。", "月份前面用 in：in October。"),
+    ],
+    "U7C": [
+        ("I want {} (buy) a gift for my mum.", "want", "nf", "to buy", 5,
+         "句子已经有谓语 want，buy 不能再当谓语。", "want to do sth.，填 to buy。"),
+        ("What do you think about {} (have) a party?", "do|think", "nf", "having", 5,
+         "句子已经有谓语 do think，空格在介词 about 的后面。",
+         "介词后面用 doing，填 having。How about 的后面也一样用 doing。"),
+        ("Remember {} (bring) a gift to the party.", "remember", "nf", "to bring", 5,
+         "句子已经有动词 Remember，bring 不能再当谓语。",
+         "remember to do sth. 是“记得要去做某事”，填 to bring。"),
+        ("Let's {} (have) a party on Sunday.", "let's", "nf", "have", 5,
+         "空格在 Let's 的后面。", "let's 后面用动词原形 have。"),
+        ("Let's sing a song {} our teacher.", "let's|sing", "w", "for", 7,
+         "空格在 a song 的后面、our teacher 的前面，填小词。", "sing a song for sb. 是“为某人唱一首歌”。"),
+        ("The cake comes {} ten candles.", "comes", "w", "with", 7,
+         "空格在 comes 的后面、ten candles 的前面，填小词。", "come with 是“带有、配有”：蛋糕配十根蜡烛。"),
+        ("The cake and drinks are 90 yuan {} total.", "are", "w", "in", 7,
+         "空格在 total 的前面，填小词。", "in total 是“一共”。"),
+        ("My brother wants to be a doctor when he grows {}.", "wants|grows", "w", "up", 7,
+         "空格紧跟在动词 grows 的后面，填小词。", "grow up 是“长大”。"),
+        ("Don't {} (leave) the party early.", "don't", "nf", "leave", 5,
+         "空格在 Don't 的后面。", "don't 后面用动词原形 leave。"),
+        ("How much {} (be) these candles?", "", "v", "are", 4,
+         NOPRED, "主语是 these candles，复数，用 are。"),
+    ],
+    "U7D": [
+        ("The {} (价格) of this book is very low.", "is", "n", "price", 11,
+         "空格在 The 的后面，是主语，要名词。", "price 是“价格”。价格高低用 high 和 low。"),
+        ("We have a big {} (sell) today, so everything is cheap.", "have|is", "n", "sale", 2,
+         "空格在 a big 的后面，要名词。", "sell 是动词“卖”，名词是 sale。have a sale 是“大减价”。"),
+        ("This shop {} (sale) birthday cakes.", "", "v", "sells", 4,
+         NOPRED, "sale 是名词，动词是 sell。主语 This shop 是单数，用 sells。"),
+        ("She takes her {} (自己的) bag to the shop.", "takes", "adj", "own", 11,
+         "空格在名词 bag 的前面，要形容词。", "one's own 是“某人自己的”：her own bag，“她自己的包”。"),
+        ("Making a cake for Mum is a good {} (主意).", "is", "n", "idea", 11,
+         "空格在 a good 的后面，要名词。", "idea 是“主意”。别和 gift（礼物）、wish（愿望）弄混。"),
+        ("We all {} (希望) for a sunny day.", "", "v", "hope", 11,
+         NOPRED, "hope 是“希望”，celebrate 是“庆祝”。hope for sth. 是“盼望某事”。"),
+        ("They {} (庆祝) the New Year with a big dinner.", "", "v", "celebrate", 11,
+         NOPRED, "celebrate 分三段记：ce-le-brate，中间是 le，最后是 brate。"),
+        ("English is a useful {} (语言).", "is", "n", "language", 11,
+         "空格在 a useful 的后面，要名词。", "language 是“语言”。"),
+        ("Tom gets a good {} (分数) in the maths test.", "gets", "n", "mark", 11,
+         "空格在 a good 的后面，要名词。", "mark 作名词是“分数”。get a good mark 是“得高分”。"),
+        ("There are many {} (woman) in the shop.", "are", "n", "women", 2,
+         "空格在 many 的后面，要名词的复数。", "woman 的复数要变中间的字母：a 变 e，是 women。"),
+    ],
+    "U7E": [
+        ("{} is your birthday? It's on 3rd May.", "is|it's", "wh", "When", 10,
+         "看回答：on 3rd May，说的是时间。", "问时间用 When，“什么时候”。"),
+        ("{} is this cake? It's 85 yuan.", "is|it's", "wh", "How much", 10,
+         "看回答：85 yuan，说的是价格。", "问价格用 How much，“多少钱”。"),
+        ("{} is your little brother? He is six.", "is", "wh", "How old", 10,
+         "看回答：He is six，说的是年龄。", "问年龄用 How old，“几岁”。"),
+        ("{} are the candles? They are on the table.", "are", "wh", "Where", 10,
+         "看回答：on the table，说的是地方。", "问地方用 Where，“在哪里”。"),
+        ("{} candles do you need? I need ten.", "do|need", "wh", "How many", 10,
+         "看回答：ten，说的是数量。", "问可数名词的数量用 How many，后面跟复数 candles。"),
+        ("{} do you like this gift? Because it is from Dad.", "do|like|is", "wh", "Why", 10,
+         "看回答：Because，说的是原因。", "问原因用 Why，“为什么”，回答用 Because。"),
+        ("{} is the girl in the red hat? She is my cousin.", "is", "wh", "Who", 10,
+         "看回答：my cousin，说的是人。", "问人用 Who，“谁”。"),
+    ],
 }
 
 # ============== 关卡 ==============
 # 顺序即关卡页上的显示顺序。试卷专练放最上面,孩子一进来就能看到。
 GROUPS = [
+    ("第七单元", "Happy Birthday! 练习卷里的考点，不用解锁"),
     ("试卷专练", "第五单元测试卷里错过的考点，不用解锁"),
     ("第一关", "单句，每组一个考点，带规则提示"),
     ("第二关", "单句，考点混在一起，没有提示"),
@@ -353,7 +473,7 @@ GROUPS = [
 ]
 
 # 顺序即解锁顺序。hints=True 表示第三步显示规则提示 (单句关只有第一关和试卷专练有)。
-# open=True 的关 (试卷专练) 不参加解锁链:一直开着,也不挡后面的关。
+# open=True 的关 (试卷专练、第七单元) 不参加解锁链:一直开着,也不挡后面的关。
 # 有 paragraphs 的是短文关:{n} 是第 n 个空,对应 _ROWS 里同一关的第 n 行。
 _STAGES: list[dict[str, Any]] = [
     {"id": "1A", "group": "第一关", "name": "A 组 物主代词", "hints": True},
@@ -420,6 +540,12 @@ _STAGES: list[dict[str, Any]] = [
         "{9} (be) happy.” Now Monica {10} (sing) in the music club every Tuesday. She is "
         "very happy.",
     ]},
+    {"id": "U7A", "group": "第七单元", "name": "① surprise 和 celebrate", "hints": True,
+     "open": True},
+    {"id": "U7B", "group": "第七单元", "name": "② 序数词和日期", "hints": True, "open": True},
+    {"id": "U7C", "group": "第七单元", "name": "③ 动词形式和搭配", "hints": True, "open": True},
+    {"id": "U7D", "group": "第七单元", "name": "④ 买东西和易混词", "hints": True, "open": True},
+    {"id": "U7E", "group": "第七单元", "name": "⑤ 特殊疑问词", "hints": True, "open": True},
 ]
 
 
@@ -503,14 +629,15 @@ def is_correct(item_id: str, user_answer: str) -> bool:
 
 
 def next_stage_id(stage_id: str) -> str | None:
-    """同一条线上的下一关:闯关线接闯关线,试卷专练接试卷专练。"""
+    """同一条线上的下一关:闯关线接闯关线;不用解锁的关只接同一组的。"""
     st = STAGE_MAP[stage_id]
-    later = [s for s in STAGES[st["index"] + 1:] if s["open"] == st["open"]]
+    later = [s for s in STAGES[st["index"] + 1:]
+             if s["open"] == st["open"] and (not s["open"] or s["group"] == st["group"])]
     return later[0]["id"] if later else None
 
 
 def unlocked(stage_id: str, passed: set[str], unlock_all: bool) -> bool:
-    """试卷专练 (open) 和第一关永远开;其余要闯关线的上一关过关,或家长开了"全部解锁"。"""
+    """open 的关 (试卷专练、第七单元) 和第一关永远开;其余要闯关线的上一关过关,或家长开了"全部解锁"。"""
     st = STAGE_MAP[stage_id]
     if unlock_all or st["open"]:
         return True

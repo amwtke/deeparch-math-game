@@ -347,6 +347,7 @@ class TaFangItem(BaseModel):
     choices: list[str]
     clue: str           # 点错后的提示
     why: str            # 点对后的解析
+    focus: bool = False # 练习卷上错过的考点,Unit 7 玩法里多出现
 
 
 class TaFangBank(BaseModel):

@@ -32,12 +32,21 @@ def test_every_sentence_has_an_up_to_date_recording():
     assert {p.stem for p in voice.glob("*.mp3")} == set(recorded)
 
 
+def test_unit7_repeats_the_points_missed_on_paper():
+    unit7 = [i for i in ta_fang.ITEMS if i["id"].startswith("U7")]
+    focus = {i["id"] for i in unit7 if i["focus"]}
+    assert len(unit7) == 47 and len(focus) == 25
+    assert {"U7A-0", "U7B-0"} <= focus and "U7E-0" not in focus
+    assert not any(i["focus"] for i in ta_fang.ITEMS if not i["id"].startswith("U7"))
+
+
 def test_bank(client):
     r = client.get("/api/ta-fang/bank")
     assert r.status_code == 200
     items = r.json()["items"]
     assert len(items) == len(ta_fang.ITEMS)
     assert "answer" not in items[0]
+    assert next(i for i in items if i["id"] == "U7A-0")["focus"] is True
 
 
 def _answer(client, text):

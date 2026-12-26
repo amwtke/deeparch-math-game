@@ -40,6 +40,30 @@ _WRONG: dict[str, list[tuple[str, str]]] = {
     "U5B": [("climb", "climbs"), ("interesting", "interest"), ("interested", "interest"),
             ("sound", "sounding"), ("change", "changing"), ("join", "joining"),
             ("live", "lives")],
+    "U7A": [("surprised", "surprising"), ("surprising", "surprise"), ("surprised", "surprise"),
+            ("surprised", "surprises"), ("surprised", "surprising"), ("surprise", "surprises"),
+            ("celebration", "celebrates"), ("celebrate", "celebrates"),
+            ("celebrate", "celebrates"), ("celebrate", "celebrating")],
+    "U7B": [("one", "ones"), ("twelve", "twelveth"), ("twelfth", "tweleve"), ("five", "fiveth"),
+            ("nine", "nineth"), ("two", "twoth"), ("three", "threeth"), ("eighty", "eightyth"),
+            ("in", "at"), ("on", "at")],
+    "U7C": [("buy", "buying"), ("have", "to have"), ("bring", "brings"), ("to have", "having"),
+            ("at", "in"), ("at", "of"), ("on", "at"), ("on", "at"), ("leaves", "leaving"),
+            ("is", "am")],
+    "U7D": [("sale", "prize"), ("sell", "sells"), ("sale", "sell"), ("only", "one"),
+            ("gift", "wish"), ("celebrate", "hop"), ("celebrete", "celebrat"),
+            ("country", "lesson"), ("price", "part"), ("woman", "womans")],
+    "U7E": [("Where", "Who"), ("How many", "How old"), ("How much", "How many"),
+            ("When", "Who"), ("How much", "How old"), ("When", "Who"), ("Where", "When")],
+}
+
+# 孩子在练习卷上错过的考点 (surprise、celebrate、序数词、日期前的 on、易混词)。
+# 塔防的 Unit 7 玩法里,这些题一轮出两次,其余的出一次。
+_FOCUS: dict[str, set[int]] = {
+    "U7A": set(range(10)),
+    "U7B": set(range(9)),
+    "U7C": {4},
+    "U7D": {3, 4, 5, 6, 7},
 }
 
 
@@ -53,6 +77,7 @@ def _build() -> list[dict[str, Any]]:
                 "choices": sorted([item["answer"], *wrong]),  # 排序,免得答案总在第一个
                 "clue": item["clue"],
                 "why": item["why"],
+                "focus": int(item["id"].rsplit("-", 1)[1]) in _FOCUS.get(stage_id, ()),
             })
     return out
 
