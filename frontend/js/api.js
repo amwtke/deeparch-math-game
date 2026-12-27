@@ -36,6 +36,10 @@ const Api = {
   getTaFangBank: () => apiGet('/api/ta-fang/bank'),
   submitTaFangAnswer: (payload) => apiPost('/api/ta-fang/answer', payload),
 
+  // 海底钓鱼 (diao-yu) 的图鉴
+  getFishAlbum: () => apiGet('/api/diao-yu/album'),
+  catchFish: (kind, count = 1) => apiPost('/api/diao-yu/catch', { kind, count }),
+
   // 英语阅读闯关 (yue-du)
   getReadingBank: () => apiGet('/api/reading/bank'),
   getReadingProgress: () => apiGet('/api/reading/progress'),

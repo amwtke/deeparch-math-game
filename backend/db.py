@@ -146,6 +146,13 @@ def init_db() -> None:
         CREATE INDEX IF NOT EXISTS idx_grammar_answers_created ON grammar_answers(created_at);
 
         -- 英语阅读闯关 (yue-du):每道题一行
+        -- 海底钓鱼的图鉴:每种鱼一行
+        CREATE TABLE IF NOT EXISTS fish_album (
+            kind TEXT PRIMARY KEY,          -- backend/diao_yu.py 的 FISH_KINDS
+            count INTEGER NOT NULL DEFAULT 0,
+            first_at TEXT DEFAULT (datetime('now', 'localtime'))
+        );
+
         CREATE TABLE IF NOT EXISTS reading_answers (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             question_id TEXT NOT NULL,      -- 题库里的题,如 'R5A-0'
@@ -444,6 +451,7 @@ def reset_all() -> None:
         c.execute("DELETE FROM grammar_book")
         c.execute("DELETE FROM reading_answers")
         c.execute("DELETE FROM reading_progress")
+        c.execute("DELETE FROM fish_album")
         c.execute("DELETE FROM daily_log")
         c.execute("UPDATE player_state SET total_coins=0, total_correct=0, "
                   "total_answered=0, best_combo=0, badges='{}', "
@@ -679,3 +687,21 @@ def record_reading_stage(stage_id: str, *, correct: int, total: int, passed: boo
 
 def get_reading_progress() -> dict[str, dict]:
     return _get_progress("reading_progress")
+
+
+# ============== 海底钓鱼 (diao-yu) 的图鉴 ==============
+
+def add_fish(kind: str, count: int) -> int:
+    """图鉴里记上钓到的鱼,返回这种鱼一共钓到几条。"""
+    with get_conn() as conn:
+        conn.execute(
+            """INSERT INTO fish_album (kind, count) VALUES (?, ?)
+               ON CONFLICT(kind) DO UPDATE SET count = count + excluded.count""",
+            (kind, count),
+        )
+        return conn.execute("SELECT count FROM fish_album WHERE kind = ?", (kind,)).fetchone()["count"]
+
+
+def get_fish_album() -> dict[str, int]:
+    with get_conn() as conn:
+        return {r["kind"]: r["count"] for r in conn.execute("SELECT kind, count FROM fish_album")}

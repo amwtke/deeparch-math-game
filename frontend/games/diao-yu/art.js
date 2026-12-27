@@ -33,7 +33,7 @@ function pixelate(w, h, draw, outline = true) {
   c.putImageData(img, 0, 0); return e;
 }
 
-// 每种鱼:名字、画布大小、住多深 (0 浅 1 中 2 深)、要摇几圈、怎么画 (头朝右;t 是尾巴摆动,0 或 1)
+// 每种鱼:名字、画布大小、住多深 (0 浅 1 中 2 深)、要摇几圈、是不是稀有、怎么画 (头朝右;t 是尾巴摆动,0 或 1)
 const FISH = {
   clown: { name: '小丑鱼', w: 32, h: 22, depth: 0, turns: 2.5, draw(p, t) {
     p.poly('#f4511e', 9, 11, 2, 4 + t * 2, 2, 18 - t * 2); p.poly('#f4511e', 13, 5, 19, 1, 23, 5); p.poly('#f4511e', 15, 16, 19, 20, 21, 16);
@@ -63,6 +63,15 @@ const FISH = {
   angler: { name: '灯笼鱼', w: 46, h: 38, depth: 2, turns: 6, draw(p, t) {
     p.poly('#5b3f73', 10, 23, 1, 14 + t * 2, 1, 32 - t * 2); p.poly('#5b3f73', 13, 14, 20, 7, 25, 13); p.box(30, 6, 1, 7, '#8a6aa6'); p.box(31, 5, 6, 1, '#8a6aa6'); p.oval(39, 6, 3.5, 3.5, t ? '#fff59d' : '#ffe14d');
     p.oval(24, 23, 15, 12, '#7b579a'); p.inside(24, 23, 15, 12, () => { p.oval(24, 34, 15, 8, '#a583c0'); p.poly('#2a1838', 27, 25, 42, 20, 42, 31, 28, 29); }); [30, 34].forEach(x => { p.poly('#fff', x, 24, x + 2, 27, x + 4, 23); p.poly('#fff', x, 30, x + 2, 26, x + 4, 30); }); p.eye(29, 15, 3); } },
+  seahorse: { name: '海马', w: 26, h: 36, depth: 0, turns: 3, rare: true, draw(p, t) {
+    p.poly('#ff8f00', 7, 13, 1, 10 + t * 2, 2, 20 - t * 2, 7, 22); p.poly('#ff8f00', 11, 6, 12, 1, 15, 3, 17, 5); p.oval(12, 27, 3.5, 5, '#ffb300'); p.oval(15, 32, 4, 2.5, '#ffb300'); p.box(17, 28, 2, 4, '#ffb300');
+    p.oval(12, 18, 6, 8, '#ffca28'); p.inside(12, 18, 6, 8, () => { for (let y = 12; y < 26; y += 4) p.box(6, y, 12, 1, '#ff8f00'); p.oval(17, 19, 4, 7, '#fff3c4'); }); p.oval(14, 8, 5.5, 4.5, '#ffca28'); p.box(18, 8, 6, 3, '#ffb300'); p.eye(14, 6); } },
+  octopus: { name: '章鱼', w: 42, h: 38, depth: 1, turns: 4.5, rare: true, draw(p, t) {
+    for (let i = 0; i < 5; i++) { const x = 8 + i * 6.5, s = (i % 2 ? 1 : -1) * (t ? 2 : -1); p.poly('#d81b60', x - 3, 20, x + 3, 20, x + 2 + s, 32, x + 4 + s, 35, x - 1 + s, 35, x - 2 + s, 31); }
+    p.oval(21, 14, 14, 12, '#f06292'); p.inside(21, 14, 14, 12, () => { p.oval(17, 5, 7, 4, '#f8a5c2'); [[10, 14], [13, 19], [9, 9]].forEach(([x, y]) => p.box(x, y, 3, 2, '#d81b60')); }); p.eye(21, 12, 3); p.eye(29, 12, 3); p.box(25, 19, 4, 1, INK); } },
+  whale: { name: '蓝鲸', w: 76, h: 40, depth: 2, turns: 6, rare: true, draw(p, t) {
+    p.poly('#1e88e5', 14, 24, 7, 17, 1, 9 + t * 3, 10, 11 + t * 2, 14, 15, 18, 8 + t * 2, 22, 12, 18, 22); p.oval(45, 25, 29, 12, '#42a5f5'); p.inside(45, 25, 29, 12, () => { p.oval(52, 37, 28, 11, '#e3f2fd'); for (let x = 40; x < 72; x += 5) p.box(x, 30, 1, 8, '#90b8d8'); p.oval(48, 14, 20, 3, '#7cc4fa'); });
+    p.poly('#1e88e5', 38, 31, 32, 39 - t, 46, 34); p.eye(62, 21, 3); p.box(50, 4, 2, 8, '#b3e5fc'); p.box(46, 2 + t, 4, 2, '#b3e5fc'); p.box(52, 2 + t, 4, 2, '#b3e5fc'); } },
   silver: { name: '银鱼', w: 18, h: 12, depth: 0, turns: 0, draw(p, t) {
     p.poly('#8fb3cf', 6, 6, 1, 2 + t, 1, 10 - t); p.oval(10, 6, 6, 3.6, '#cfe6f5'); p.box(6, 7, 9, 1, '#fff'); p.box(13, 5, 1, 1, INK); } },
 };
