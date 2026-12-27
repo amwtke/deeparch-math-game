@@ -474,13 +474,16 @@ def get_ta_fang_bank() -> TaFangBank:
 
 @router.post("/ta-fang/answer", response_model=TaFangAnswerResult)
 def submit_ta_fang_answer(payload: TaFangAnswerSubmit) -> TaFangAnswerResult:
-    """猜词义、读关键句:判对错、记录。不发金币,不进错题本。补词组、仿写整句也走这里。"""
+    """猜词义、读关键句:判对错、记录。不发金币,不进错题本。补词组、仿写整句也走这里。
+
+    蛋糕保卫战和海底钓鱼 (diao-yu) 共用,mode 记下是哪个游戏。
+    """
     if payload.item_id not in ta_fang.EXTRA:
         raise HTTPException(404, "unknown_item")
     correct = ta_fang.is_correct(payload.item_id, payload.user_answer)
     db.record_grammar_answers(
         [{
-            "item_id": payload.item_id, "stage_id": payload.item_id.split("-")[0], "mode": "tafang",
+            "item_id": payload.item_id, "stage_id": payload.item_id.split("-")[0], "mode": payload.mode,
             "user_answer": payload.user_answer.strip(), "correct": correct,
             "perfect": correct and not payload.helped, "pred_misses": 0,
             "cat_misses": int(payload.helped), "elapsed_ms": payload.elapsed_ms,

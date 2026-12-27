@@ -200,7 +200,7 @@ class GrammarAnswerSubmit(BaseModel):
     """
     item_id: str = Field(..., max_length=16)
     user_answer: str = Field(..., max_length=60)
-    mode: str = Field(..., pattern="^(drill|book|review|tafang)$")
+    mode: str = Field(..., pattern="^(drill|book|review|tafang|diaoyu)$")
     pred_misses: int = Field(0, ge=0)
     cat_misses: int = Field(0, ge=0)
     elapsed_ms: int = Field(..., ge=0)
@@ -358,6 +358,7 @@ class TaFangAnswerSubmit(BaseModel):
     user_answer: str = Field(..., max_length=200)
     helped: bool = False
     elapsed_ms: int = Field(..., ge=0)
+    mode: str = Field("tafang", pattern="^(tafang|diaoyu)$")  # 哪个游戏里答的
 
 
 class TaFangAnswerResult(BaseModel):
