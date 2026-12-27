@@ -43,4 +43,12 @@ window.Games = [
     module: 'TaFang',
     enabled: true,
   },
+  {
+    id: 'diao-yu',
+    name: '海底钓鱼',
+    icon: '🎣',
+    color: 'diamond',
+    module: 'DiaoYu',
+    enabled: true,
+  },
 ];

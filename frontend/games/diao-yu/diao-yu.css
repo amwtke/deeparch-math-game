@@ -1,0 +1,37 @@
+/* === 海底钓鱼 (diao-yu),类名带 dy- 前缀。按钮、菜单、顶栏用 ta-fang.css 的 tf- 类 === */
+.dy-root{background:#2087c7}
+.dy-root .tf-top{z-index:2}
+.dy-root .tf-top .tf-btn{font-size:20px}
+.dy-stat{padding:0 10px}
+.dy-pearl{width:26px;height:26px;background:var(--pearl) center/contain no-repeat;image-rendering:pixelated;filter:brightness(0) opacity(.45)}
+.dy-pearl.dy-on{filter:none;animation:dy-in .4s}
+@keyframes dy-in{0%{transform:scale(2.2)}}
+/* 题目木牌:讲解长的时候往下长高,盖住一点船没关系 */
+.dy-board{position:absolute;top:68px;left:50%;transform:translateX(-50%);z-index:2;width:min(760px,calc(100% - 24px));min-height:var(--board);padding:6px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:center;column-gap:12px;background:#8d5a2e;border:4px solid;border-color:#c08a4e #5d3a1a #5d3a1a #c08a4e;box-shadow:0 0 0 3px var(--ink);color:#fff;text-align:center;pointer-events:none}
+.dy-board .tf-btn{grid-column:2;grid-row:1/3;align-self:center;pointer-events:auto}
+.dy-ok .tf-gap{background:var(--gold);color:var(--ink);box-shadow:none}
+.dy-long .tf-line{font-size:22px}
+/* 手柄:中间是按钮,收线时按着画圈 */
+.dy-crank{position:absolute;right:16px;bottom:16px;z-index:2;width:var(--crank);height:var(--crank);padding:0;border:0;background:none;cursor:pointer;touch-action:none;color:#fff;font:inherit;border-radius:50%}
+.dy-tall .dy-crank{right:auto;left:calc(50% - var(--crank)/2);bottom:12px}
+.dy-crank svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.dy-crank span{position:relative;pointer-events:none;font-size:calc(var(--crank)*.115);text-shadow:2px 2px 0 #0006}
+.dy-crank:focus-visible{outline:4px solid #fff;outline-offset:3px}
+.dy-ring,.dy-got{fill:none;stroke-width:12}.dy-ring{stroke:#1d2b45aa}.dy-got{stroke:var(--gold);stroke-dasharray:100;stroke-dashoffset:100;visibility:hidden}
+.dy-crank[data-state=reel] .dy-got{visibility:visible}
+.dy-hub{fill:#827b72}
+.dy-crank[data-state=aim] .dy-hub{fill:#e53935}.dy-crank[data-state=reel] .dy-hub{fill:#ef6c00}.dy-crank[data-state=done] .dy-hub{fill:#4b8b2b}
+.dy-crank[data-state=aim],.dy-crank[data-state=done]{animation:dy-beat 1s infinite alternate ease-in-out}
+@keyframes dy-beat{to{transform:scale(1.05)}}
+/* 刚开始收线时,一只小手绕着手柄转,教孩子画圈 */
+.dy-turn{position:absolute;right:16px;bottom:16px;z-index:3;width:var(--crank);height:var(--crank);display:grid;justify-items:center;align-items:start;font-size:40px;line-height:1;pointer-events:none;animation:dy-spin 1.4s linear infinite}
+.dy-tall .dy-turn{right:auto;left:calc(50% - var(--crank)/2);bottom:12px}
+@keyframes dy-spin{to{transform:rotate(360deg)}}
+.dy-album{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:0 auto 16px;max-width:680px}
+.dy-album>div{display:grid;justify-items:center;align-content:end;gap:4px;padding:8px 10px;background:#ffffffd9;border:3px solid var(--ink)}
+.dy-album canvas{image-rendering:pixelated}
+@media(max-width:760px){.dy-board{padding:4px 10px}.dy-board .tf-line{font-size:21px}.dy-board .dy-long,.dy-long .tf-line{font-size:17px}.dy-board .tf-sub{font-size:15px}.dy-board .tf-btn{padding:4px 8px;font-size:15px}}
+/* 手机横着拿:木牌挤在顶栏中间 */
+.dy-low .dy-board{top:8px;left:282px;right:136px;width:auto;transform:none}.dy-low .dy-board .tf-line{font-size:19px}.dy-low .dy-long .tf-line{font-size:15px}.dy-low .dy-board .tf-sub{font-size:14px}
+.dy-low .tf-title{font-size:44px}.dy-low .tf-say{margin-bottom:10px;padding:6px 14px}
+@media(prefers-reduced-motion:reduce){.dy-crank,.dy-pearl{animation:none!important}}
