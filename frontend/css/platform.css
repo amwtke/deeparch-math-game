@@ -1,3 +1,10 @@
+/* === 不让页面被放大 ===
+   iPad 的 Safari 不理会 viewport 里的 user-scalable=no,孩子双指一捏或连点两下,整页就放大了,
+   而游戏画布 (touch-action:none) 上又捏不回来。这里只留滚动,双指和双击放大都关掉。
+   万一已经是放大的 (platform.js 会加 zoomed),就把手势放开,让人能捏回来。 */
+html { touch-action: pan-x pan-y; }
+html.zoomed, html.zoomed * { touch-action: auto !important; }
+
 /* === 平台首页 === */
 .platform-screen {
   flex: 1;

@@ -6,6 +6,15 @@
   const { el } = window.Render || {};
   if (!el) throw new Error('platform.js: render.js 必须先加载');
 
+  // ---- 不让页面被放大 (配合 platform.css 开头的 touch-action) ----
+  const vv = window.visualViewport;
+  const zoomed = () => !!vv && vv.scale > 1.01;
+  const markZoom = () => document.documentElement.classList.toggle('zoomed', zoomed());
+  vv?.addEventListener('resize', markZoom);
+  markZoom();
+  // gesturestart 只有 Safari 有。已经放大了就不拦,好让人捏回来
+  document.addEventListener('gesturestart', e => { if (!zoomed()) e.preventDefault(); }, { passive: false });
+
   const DAILY_TARGET = 10;
   let topbarEl = null;
   let homeEl = null;
