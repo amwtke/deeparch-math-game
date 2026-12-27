@@ -369,3 +369,20 @@ class TaFangAnswerResult(BaseModel):
 
 class TaFangBank(BaseModel):
     items: list[TaFangItem]
+
+
+# ============== 海底钓鱼 (diao-yu) ==============
+
+class FishCatch(BaseModel):
+    kind: str = Field(..., max_length=16)
+    count: int = Field(1, ge=1, le=50)  # 鱼群里一次能捞好多条
+
+
+class FishCatchResult(BaseModel):
+    kind: str
+    count: int      # 这种鱼一共钓到几条
+    is_new: bool    # 第一次钓到
+
+
+class FishAlbum(BaseModel):
+    caught: dict[str, int]  # 没钓到过的鱼不在里面

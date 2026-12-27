@@ -6,12 +6,13 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException
 
-from . import db, grammar, reading, ta_fang
+from . import db, diao_yu, grammar, reading, ta_fang
 from .cosmetics import COSMETICS
 from .models import (
     AnswerResult, AnswerSubmit, PlayerState, StatsResponse,
     DecomposeAnswerSubmit, DecomposeAnswerResult,
     EquipCosmeticRequest, BuyCosmeticRequest,
+    FishAlbum, FishCatch, FishCatchResult,
     GrammarAnswerResult, GrammarAnswerSubmit, GrammarBank, GrammarBlankResult,
     GrammarPassageResult, GrammarPassageSubmit, GrammarProgress,
     GrammarStageFinish, GrammarStageProgress, GrammarStageResult, GrammarUnlockAllRequest,
@@ -497,3 +498,19 @@ def submit_ta_fang_answer(payload: TaFangAnswerSubmit) -> TaFangAnswerResult:
         right_words=ta_fang.right_words(payload.item_id, payload.user_answer),
         today_done=state["today_done"],
     )
+
+
+# ============== 海底钓鱼 (diao-yu) 的图鉴 ==============
+
+@router.get("/diao-yu/album", response_model=FishAlbum)
+def get_fish_album() -> FishAlbum:
+    return FishAlbum(caught=db.get_fish_album())
+
+
+@router.post("/diao-yu/catch", response_model=FishCatchResult)
+def catch_fish(payload: FishCatch) -> FishCatchResult:
+    """鱼拉上船后记进图鉴。只是收集,不算答题,也不发金币。"""
+    if payload.kind not in diao_yu.FISH_KINDS:
+        raise HTTPException(404, "unknown_fish")
+    count = db.add_fish(payload.kind, payload.count)
+    return FishCatchResult(kind=payload.kind, count=count, is_new=count == payload.count)
