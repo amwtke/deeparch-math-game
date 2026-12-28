@@ -1,6 +1,6 @@
 // === 海底钓鱼 (diao-yu) ===
 // 每条鱼背一个答案。鱼钩左右摆,瞄准的鱼会亮;下钩后钩线伸长钩住它,再摇手柄把它拉上船。
-// 判题都在后端:加法走 Api.submitAnswer,英语走 Api.submitGrammarAnswer / submitTaFangAnswer
+// 判题都在后端:加法走 Api.submitAnswer,乘除法走 Api.submitChengChuAnswer,英语走 Api.submitGrammarAnswer / submitTaFangAnswer
 // (题库和录音都借用蛋糕保卫战的)。画在 art.js 里。按钮、菜单的样式直接用 ta-fang.css 的 tf- 类。
 
 (function () {
@@ -23,21 +23,23 @@ const IDLE_ESCAPE = 5;       // 一直不摇,鱼游回原处后也会挣脱 (秒
 const MAX_ESCAPE = 2;        // 同一条鱼最多挣脱几次,之后它就累了,一定拉得上来
 const RARE = .08;            // 答对以后,钩住的鱼变成稀有鱼的机会。钩住才现身,免得孩子为了它乱选答案
 const STARS = [1, 5, 15], SILVER_STARS = [10, 50, 150]; // 图鉴里一种鱼钓到几条得一、二、三颗星
-const REST_MATH = 1.8, REST_EN = 3, REST_MISSED = 5, REST_MAX = 15; // 鱼上船后停几秒自动出下一题:加法、英语、钓错过的题;英语还要等整句读完,最多等 REST_MAX
+const REST_MATH = 1.8, REST_EN = 3, REST_MISSED = 5, REST_MAX = 15; // 鱼上船后停几秒自动出下一题:算式、要读的题 (英语、应用题)、钓错过的题;英语还要等整句读完,最多等 REST_MAX
 const BONUS_SECONDS = 10, BONUS_FISH = 16;
 // ask(p) 出一道加法题,p 从 0 (第一题) 到 1 (最后一题),越往后数越大
 const MODES = {
   easy: { ask: p => { const top = 13 + Math.round(5 * p); for (;;) { const a = 2 + rand(8), b = 2 + rand(8); if (a + b > 10 && a + b <= top) return [a, b]; } } },
   hard: { ask: p => { const n = 25 + Math.round(44 * p); for (;;) { const a = 11 + rand(n), b = 11 + rand(n); if (a % 10 + b % 10 >= 10 && a + b < 100) return [a, b]; } } },
+  mul: { set: 'mul' }, div: { set: 'div' }, think: { set: 'think' }, // 乘法、除法、动脑筋:题库和塔防共用 (backend/cheng_chu.py)
   en: { pick: it => !it.ask },
   u7: { pick: it => it.id.startsWith('U7') },
 };
 
+const KIND_SHARE = { MUL: 5, DIV: 5 }; // 乘除法:直接背口诀的题多出几道;别的题型一份,试卷上错过的 (focus) 两份
 const rand = n => Math.floor(Math.random() * n);
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const shuffle = a => { for (let i = a.length; i-- > 1;) { const j = rand(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
-let bank = null, live = null; // 题库拉一次就缓存
+let bank = null, sums = null, live = null; // 英语题库、乘除法题库,拉一次就缓存
 
 function create(host) {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -62,7 +64,7 @@ function create(host) {
     <div class="dy-turn" data-e="turn" hidden aria-hidden="true">👆</div>
     <div class="tf-cover" data-e="menu"><h1 class="tf-title">海底钓鱼</h1><div>
       <div class="tf-say" data-e="say">每条鱼都背着一个答案。瞄准对的那条，放下鱼钩，再摇手柄把它拉上船！</div>
-      <div class="tf-choices" data-e="modes"><button class="tf-btn tf-green" data-mode="easy">加法<small class="tf-num">8+5</small></button><button class="tf-btn tf-gold" data-mode="hard">加法<small class="tf-num">28+15</small></button><button class="tf-btn tf-blue" data-mode="en">英语<small>句子填空</small></button><button class="tf-btn tf-red" data-mode="u7">英语<small>Unit 7 生日</small></button><button class="tf-btn dy-book-btn" data-book>📖 图鉴</button><button class="tf-btn" data-e="quit">退出</button></div></div></div>
+      <div class="tf-choices" data-e="modes"><button class="tf-btn tf-green" data-mode="easy">加法<small class="tf-num">8+5</small></button><button class="tf-btn tf-gold" data-mode="hard">加法<small class="tf-num">28+15</small></button><button class="tf-btn tf-green" data-mode="mul">乘法<small class="tf-num">3×7</small></button><button class="tf-btn tf-gold" data-mode="div">除法<small class="tf-num">24÷8</small></button><button class="tf-btn tf-red" data-mode="think">乘除<small>动脑筋</small></button><button class="tf-btn tf-blue" data-mode="en">英语<small>句子填空</small></button><button class="tf-btn tf-red" data-mode="u7">英语<small>Unit 7 生日</small></button><button class="tf-btn dy-book-btn" data-book>📖 图鉴</button><button class="tf-btn" data-e="quit">退出</button></div></div></div>
     <div class="tf-cover tf-end" data-e="end" hidden><h1 class="tf-title">满载而归！</h1><div><div class="dy-album" data-e="album"></div><div class="tf-say" data-e="etext"></div>
       <div class="tf-choices"><button class="tf-btn tf-green" data-e="again">再钓一次</button><button class="tf-btn dy-book-btn" data-book>📖 图鉴</button><button class="tf-btn" data-e="back">回到开头</button></div></div></div>
     <div class="dy-book" data-e="book" role="dialog" aria-label="图鉴" hidden><div class="dy-book-top"><b data-e="found"></b><button class="tf-btn tf-red" data-e="shut">关上</button></div><div class="dy-cards" data-e="cards"></div></div>`;
@@ -122,9 +124,21 @@ function create(host) {
   /* ---------- 题目 ---------- */
   function deal(mode) {
     const M = MODES[mode]; if (M.ask) return Array.from({ length: COUNT }, (_, i) => mathQuestion(M.ask(i / (COUNT - 1))));
+    if (M.set) return dealSums(M.set);
     const all = shuffle(bank.filter(it => !it.chunks.length && M.pick(it))), focus = all.filter(it => mode === 'u7' && it.focus).slice(0, COUNT / 2); // Unit 7:一半是练习卷上错过的考点
-    return shuffle([...focus, ...all.filter(it => !focus.includes(it)).slice(0, COUNT - focus.length)]).map(it => ({ it, id: it.id, line: it.sentence, choices: it.choices, clue: it.clue, why: it.why }));
+    return shuffle([...focus, ...all.filter(it => !focus.includes(it)).slice(0, COUNT - focus.length)]).map(itemQuestion);
   }
+  const itemQuestion = it => ({ it, id: it.id, line: it.sentence, choices: it.choices, clue: it.clue, why: it.why });
+  function dealSums(set) { // 乘除法:从 1 级到 3 级,每级四道;每次挑出得最少的题型
+    const used = {}, share = it => KIND_SHARE[it.kind] || (it.focus ? 2 : 1), out = [];
+    for (let i = 0; i < COUNT; i++) {
+      const level = 1 + Math.floor(i * 3 / COUNT), all = shuffle(sums.filter(it => it.sets.includes(set) && it.level === level && !out.includes(it))), rank = {};
+      for (const it of all) rank[it.kind] ??= ((used[it.kind] || 0) + Math.random()) / share(it);
+      const it = all.reduce((x, y) => rank[y.kind] < rank[x.kind] ? y : x); used[it.kind] = (used[it.kind] || 0) + 1; out.push(it);
+    }
+    return out.map(itemQuestion);
+  }
+  const isSum = q => !!q.it?.sets, isEn = q => !!q.it && !isSum(q), onlyNumbers = q => !q.it || (isSum(q) && /^[^一-鿿⭐]+$/.test(q.line)); // 乘除法题、英语题、只有数字和符号的题
   function mathQuestion([a, b]) {
     const sum = a + b, side = Math.random() < .5 ? 1 : -1, a1 = a % 10, b1 = b % 10; // 忘了进位 (差 10) 是最常见的错
     const small = a < 10 && b < 10, big = Math.max(a, b), few = Math.min(a, b), lack = 10 - big; // 凑十:从小的数里拿几个给大的数
@@ -135,6 +149,7 @@ function create(host) {
   const whole = (q, text) => (q.it ? q.line.replace(/ *\([^)]*\)|\[\[|\]\]/g, '') : q.line).replace('{}', text); // 填好答案的整句
   async function judge(q, text) {
     const ms = Math.round(performance.now() - q.since);
+    if (isSum(q)) return Api.submitChengChuAnswer({ item_id: q.it.id, user_answer: text, elapsed_ms: ms, used_hint: q.helped, current_combo: g.combo });
     if (q.it?.ask) return Api.submitTaFangAnswer({ item_id: q.it.id, user_answer: text, helped: q.helped, elapsed_ms: ms, mode: 'diaoyu' });
     if (q.it) return Api.submitGrammarAnswer({ item_id: q.it.id, user_answer: text, mode: 'diaoyu', pred_misses: 0, cat_misses: q.helped ? 1 : 0, elapsed_ms: ms });
     return Api.submitAnswer({ a: q.a, b: q.b, user_answer: +text, elapsed_ms: ms, used_hint: q.helped, current_combo: g.combo });
@@ -147,7 +162,7 @@ function create(host) {
   function next() {
     if (++g.at >= g.queue.length) { finish(); return; }
     const q = g.q = { ...g.queue[g.at], misses: 0, helped: false, note: '', since: performance.now() };
-    if (q.it && !muted()) loadClip(q.id);
+    if (isEn(q) && !muted()) loadClip(q.id);
     const kinds = [0, 1, 2].map(d => shuffle(Object.keys(FISH).filter(k => FISH[k].turns && !FISH[k].rare && FISH[k].depth === d))[0]);
     shuffle([...q.choices]).forEach((text, lane) => { // 三条鱼住三层,从两边游进来
       const dir = Math.random() < .5 ? 1 : -1, f = { kind: kinds[lane], text, lane, dir, v: (26 + rand(16)) * (1 - lane * .12), ph: Math.random() * 6, rot: 0 };
@@ -199,7 +214,7 @@ function create(host) {
   }
   function landed() {
     const f = g.hooked, q = g.q; g.fish = g.fish.filter(o => o !== f); for (const o of g.fish) { o.flee = true; o.dir = o.x < L.rx ? -1 : 1; } g.hooked = null; g.len = L.rest;
-    g.caught.push(f.kind); keep(f.kind); g.pearls++; window.Audio.correct(); pop(L.rx, L.ry - 6 * S, FISH[f.kind].name + '！'); if (q.it) say(q.id, whole(q, q.done));
+    g.caught.push(f.kind); keep(f.kind); g.pearls++; window.Audio.correct(); pop(L.rx, L.ry - 6 * S, FISH[f.kind].name + '！'); if (isEn(q)) say(q.id, whole(q, q.done));
     if (q.misses && g.extra < MAX_AGAIN) { g.extra++; g.queue.splice(Math.min(g.at + 1 + AGAIN, g.queue.length), 0, { ...g.queue[g.at], again: true }); } // 错过的题过一会儿再来
     set('done');
   }
@@ -237,7 +252,7 @@ function create(host) {
   }
 
   function rested() { // 鱼上船后歇够了没有
-    const q = g.q, least = q.misses ? REST_MISSED : q.it ? REST_EN : REST_MATH; return g.t > least && (!saying || g.t > REST_MAX);
+    const q = g.q, least = q.misses ? REST_MISSED : onlyNumbers(q) ? REST_MATH : REST_EN; return g.t > least && (!saying || g.t > REST_MAX);
   }
 
   function finish() {
@@ -262,7 +277,7 @@ function create(host) {
     const q = g.q; $.help.hidden = !q || q.helped || q.done || g.state !== 'aim'; $.board.classList.toggle('dy-ok', !!q?.done);
     if (g.state === 'bonus') { $.line.textContent = '四颗珍珠！鱼群来啦'; $.sub.textContent = `快点小银鱼！捞到 ${g.netted} 条`; return; }
     if (!q) return; const key = q.line.includes('[['), mark = !key || q.id.startsWith('U7W') || q.helped || q.done; // 读关键句:要提示或答对了才标出线索
-    $.line.classList.toggle('tf-num', !q.it); $.board.classList.toggle('dy-long', q.line.length > 44);
+    $.line.classList.toggle('tf-num', onlyNumbers(q)); $.line.classList.toggle('tf-stars-line', isSum(q) && q.it.kind.startsWith('STAR')); $.board.classList.toggle('dy-long', q.line.length > (isSum(q) ? 24 : 44));
     $.line.replaceChildren(...q.line.split(/(\{\}|\[\[.+?\]\])/).filter(Boolean).map(t => t === '{}' ? el('span', { class: 'tf-gap' }, q.done || '?') : t.startsWith('[[') ? (mark ? el('span', { class: 'tf-key' }, t.slice(2, -2)) : t.slice(2, -2)) : t));
     const idle = q.it?.ask || (q.again ? '这道题又来啦，这次钓对它！' : '哪条鱼背着对的答案？瞄准它！');
     $.sub.textContent = g.state === 'reel' ? (g.tug > 0 ? '它在挣扎！快松手，等一等' : '转动手柄，把鱼拉上来！') : g.state === 'done' ? (key || (q.it?.ask && !q.line.includes('{}')) ? q.done + '。' : '') + q.why + (q.coins ? `。金币 +${q.coins}` : '') : q.note ? q.note : q.helped ? (q.it?.ask ? q.it.ask + ' ' : '') + q.clue : idle;
@@ -360,7 +375,8 @@ function create(host) {
   on($.mute, 'click', () => { window.Audio.toggle(); if (muted()) hush(); ui(); }); on($.home, 'click', menu); on($.back, 'click', menu); on($.again, 'click', () => start(g.mode)); root.querySelectorAll('[data-book]').forEach(b => on(b, 'click', openBook)); on($.shut, 'click', shutBook); on($.quit, 'click', () => window.Platform.exit());
   on($.modes, 'click', async e => {
     const mode = e.target.closest('[data-mode]')?.dataset.mode; if (!mode) return; window.Audio.unlock(); try { getCtx()?.resume(); } catch {}
-    if (!MODES[mode].ask && !bank) { try { bank = (await Api.getTaFangBank()).items; } catch (err) { console.error('getTaFangBank', err); $.say.textContent = '连不上服务器，请再点一次。'; return; } if (off.signal.aborted || g.state !== 'menu') return; } start(mode);
+    if (MODES[mode].set && !sums) { try { sums = (await Api.getChengChuBank()).items; } catch (err) { console.error('getChengChuBank', err); $.say.textContent = '连不上服务器，请再点一次。'; return; } if (off.signal.aborted || g.state !== 'menu') return; }
+    if (MODES[mode].pick && !bank) { try { bank = (await Api.getTaFangBank()).items; } catch (err) { console.error('getTaFangBank', err); $.say.textContent = '连不上服务器，请再点一次。'; return; } if (off.signal.aborted || g.state !== 'menu') return; } start(mode);
   });
 
   root.style.setProperty('--pearl', `url(${PEARL().toDataURL()})`);
