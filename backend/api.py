@@ -514,7 +514,7 @@ def get_cheng_chu_bank() -> ChengChuBank:
 
 @router.post("/ta-fang/cheng-chu", response_model=ChengChuResult)
 def submit_cheng_chu_answer(payload: ChengChuSubmit) -> ChengChuResult:
-    """塔防的一道乘除法题。和加法一样发金币、算连击。"""
+    """一道乘除法题 (塔防和海底钓鱼共用)。和加法一样发金币、算连击。"""
     item = cheng_chu.BY_ID.get(payload.item_id)
     if item is None:
         raise HTTPException(404, "unknown_item")

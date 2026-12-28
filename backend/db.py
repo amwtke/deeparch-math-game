@@ -143,7 +143,7 @@ def init_db() -> None:
             added_at TEXT DEFAULT (datetime('now', 'localtime'))
         );
 
-        -- 塔防的乘除法题:每次作答一行
+        -- 乘除法题 (塔防、海底钓鱼):每次作答一行
         CREATE TABLE IF NOT EXISTS cheng_chu_answers (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             item_id TEXT NOT NULL,          -- backend/cheng_chu.py 的题号,如 'MUL-3-7'
