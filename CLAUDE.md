@@ -70,6 +70,7 @@ CREATE TABLE daily_log (
 - `GET  /api/state` —— 拿当前玩家状态 (金币、勋章、今日进度)
 - `POST /api/answer` —— 提交一道题的答案,后端判对错 + 更新所有相关表 + 返回 `{correct, coins_earned, new_badges, today_progress}`
 - `GET  /api/stats` —— 给家长仪表盘用,返回最近 30 天的答题汇总、错题 top 10、正确率曲线
+- `GET/POST /api/ta-fang/cheng-chu` —— 塔防的乘除法题库和判题 (见下面"蛋糕保卫战")
 
 **注意**: 答案判定在后端做,前端只发 `{a, b, user_answer, elapsed_ms, used_hint}`。这样以后改算法 (例如允许多种正确写法) 只改一处。
 
@@ -98,9 +99,13 @@ CREATE TABLE daily_log (
 
 ### 蛋糕保卫战 (ta-fang)
 
-3D 塔防 + 做题。句子怪身上是一道缺答案的题,三只单词怪各背一个答案;点中对的,小动物一起开火,句子怪的护盾破掉,得到绿宝石 (局内造塔用,和平台金币无关)。四种玩法: 20 以内进位加法、两位数进位加法、英语填空 (全部单句题)、英语 Unit 7 (只出 `U7` 开头的题,含下面两种没有空格的题)。
+3D 塔防 + 做题。句子怪身上是一道缺答案的题,三只单词怪各背一个答案;点中对的,小动物一起开火,句子怪的护盾破掉,得到绿宝石 (局内造塔用,和平台金币无关)。七种玩法: 20 以内进位加法、两位数进位加法、乘法、除法、乘除动脑筋、英语填空 (全部单句题)、英语 Unit 7 (只出 `U7` 开头的题,含下面两种没有空格的题)。
 
 - 加法判题走 `POST /api/answer` (照常发金币);英语走 `POST /api/grammar/answer`,`mode='tafang'` (不发金币,答错进三步闯关的错题本)
+- **乘除法** (二年级表内乘除法,来自孩子的数学试卷): 题目全在 `backend/cheng_chu.py`,用代码铺开成一批,每种题型一个 `kind`;试卷上错过的题型写在 `_FOCUS`,一轮出两次。端点 `GET/POST /api/ta-fang/cheng-chu`,记在 `cheng_chu_answers` 表 (不进家长仪表盘的加法错题表),和加法一样发金币
+  - `mul` / `div` 是口诀、填空、几个几;`think` (动脑筋) 是应用题、比大小、选算式、换东西,题没答完时怪物走得慢 (`MODES` 里的 `slow`)
+  - 难度 `level` 1–3: 从第 1、5、10 波起出 (`SUM_LEVELS`)。题目里带 `pic` 的,"帮帮我"会一份一份摆方块,最后一步留给孩子数
+  - 选算式的乘法写成"每份数×份数" (老师按这个顺序批),两种顺序不要同时放进选项。原题答案在 `tests/test_cheng_chu_api.py` 里手算过
 - 英语题就是 `grammar.py` 的单句题,`backend/ta_fang.py` 只写每题的两个干扰词。加了新的单句题要在那里补上干扰词,`tests/test_ta_fang_api.py` 会检查
 - Unit 7 玩法里,练习卷上错过的考点一轮出两次,其余的出一次;哪些算错过的写在 `backend/ta_fang.py` 的 `_FOCUS`。加新单元: 题号换个开头,在 `game.js` 的 `MODES` 加一行 `unit`,菜单加一个按钮
 - Unit 7 玩法还有猜词义 (`U7W`,黄色的词是什么意思) 和读关键句 (`U7R`,一两句话加一个问题),写在 `backend/ta_fang.py` 的 `_WORDS` / `_READS`,用 `[[ ]]` 标出要看的地方。判题走 `POST /api/ta-fang/answer`,记在 `grammar_answers` 里,不发金币、不进错题本
@@ -113,7 +118,7 @@ CREATE TABLE daily_log (
 
 ### 海底钓鱼 (diao-yu)
 
-照着街机钓鱼机做的 (`UNDER WATER WORLD`)。三条鱼各背一个答案;鱼钩左右摆,下钩后钩线伸长钩住鱼,再按着手柄画圈收线,把鱼拉上船。玩法和蛋糕保卫战一样四种: 两种进位加法、英语填空、英语 Unit 7 (不含仿写整句)。
+照着街机钓鱼机做的 (`UNDER WATER WORLD`)。三条鱼各背一个答案;鱼钩左右摆,下钩后钩线伸长钩住鱼,再按着手柄画圈收线,把鱼拉上船。玩法四种 (没有乘除法): 两种进位加法、英语填空、英语 Unit 7 (不含仿写整句)。
 
 - 没有自己的题库和判题端点: 英语题、录音都用蛋糕保卫战的 (`GET /api/ta-fang/bank`、`games/ta-fang/voice/`);判题走 `POST /api/answer`、`POST /api/grammar/answer`、`POST /api/ta-fang/answer`,后两个带 `mode='diaoyu'`
 - **瞄准的鱼会亮,下钩后只会钩那一条**,路过的鱼不会被误钩;什么都没瞄到就下钩是空钩,不提交。这样记下来的错题都是真的选错,不是手慢

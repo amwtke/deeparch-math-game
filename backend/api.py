@@ -6,11 +6,12 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException
 
-from . import db, diao_yu, grammar, reading, ta_fang
+from . import cheng_chu, db, diao_yu, grammar, reading, ta_fang
 from .cosmetics import COSMETICS
 from .models import (
     AnswerResult, AnswerSubmit, PlayerState, StatsResponse,
     DecomposeAnswerSubmit, DecomposeAnswerResult,
+    ChengChuBank, ChengChuResult, ChengChuSubmit,
     EquipCosmeticRequest, BuyCosmeticRequest,
     FishAlbum, FishCatch, FishCatchResult,
     GrammarAnswerResult, GrammarAnswerSubmit, GrammarBank, GrammarBlankResult,
@@ -50,13 +51,19 @@ def submit_answer(payload: AnswerSubmit) -> AnswerResult:
         used_hint=payload.used_hint,
     )
 
+    # 2. 连击、金币、徽章
+    return AnswerResult(expected=expected, **_score_math(
+        correct, payload.current_combo, payload.elapsed_ms, payload.used_hint))
+
+
+def _score_math(correct: bool, combo: int, elapsed_ms: int, used_hint: bool) -> dict:
+    """数学题判完以后:更新连击、金币、徽章。加法和塔防的乘除法共用。"""
     if not correct:
         # 答错:连击清零,不发金币,不查徽章
         db.update_player_state(answered_delta=1)
         state = db.get_player_state()
-        return AnswerResult(
+        return dict(
             correct=False,
-            expected=expected,
             coins_earned=0,
             new_combo=0,
             new_badges=[],
@@ -65,7 +72,7 @@ def submit_answer(payload: AnswerSubmit) -> AnswerResult:
         )
 
     # 答对:算连击、金币、徽章
-    new_combo = payload.current_combo + 1
+    new_combo = combo + 1
     coins = 10
     if new_combo >= 3:
         coins += 5
@@ -85,8 +92,8 @@ def submit_answer(payload: AnswerSubmit) -> AnswerResult:
     new_badges = check_new_badges(
         state=state,
         new_combo=new_combo,
-        elapsed_ms=payload.elapsed_ms,
-        used_hint=payload.used_hint,
+        elapsed_ms=elapsed_ms,
+        used_hint=used_hint,
     )
 
     if new_badges:
@@ -95,9 +102,8 @@ def submit_answer(payload: AnswerSubmit) -> AnswerResult:
         # 重新读取以包含新解锁
         state = db.get_player_state()
 
-    return AnswerResult(
+    return dict(
         correct=True,
-        expected=expected,
         coins_earned=coins,
         new_combo=new_combo,
         new_badges=new_badges,
@@ -498,6 +504,27 @@ def submit_ta_fang_answer(payload: TaFangAnswerSubmit) -> TaFangAnswerResult:
         right_words=ta_fang.right_words(payload.item_id, payload.user_answer),
         today_done=state["today_done"],
     )
+
+
+@router.get("/ta-fang/cheng-chu", response_model=ChengChuBank)
+def get_cheng_chu_bank() -> ChengChuBank:
+    """塔防的乘除法题。"""
+    return ChengChuBank(items=cheng_chu.ITEMS)
+
+
+@router.post("/ta-fang/cheng-chu", response_model=ChengChuResult)
+def submit_cheng_chu_answer(payload: ChengChuSubmit) -> ChengChuResult:
+    """塔防的一道乘除法题。和加法一样发金币、算连击。"""
+    item = cheng_chu.BY_ID.get(payload.item_id)
+    if item is None:
+        raise HTTPException(404, "unknown_item")
+    correct = cheng_chu.is_correct(payload.item_id, payload.user_answer)
+    db.log_cheng_chu_answer(
+        item_id=payload.item_id, kind=item["kind"], user_answer=payload.user_answer.strip(),
+        correct=correct, elapsed_ms=payload.elapsed_ms, used_hint=payload.used_hint,
+    )
+    return ChengChuResult(**_score_math(
+        correct, payload.current_combo, payload.elapsed_ms, payload.used_hint))
 
 
 # ============== 海底钓鱼 (diao-yu) 的图鉴 ==============
