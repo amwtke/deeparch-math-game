@@ -129,3 +129,13 @@
 .tf-ask-line .tf-line{font-size:22px}
 @media(max-width:760px){.tf-ask-line .tf-line{font-size:16px}}
 @media(max-height:480px){.tf-ask-line .tf-line{font-size:15px;line-height:1.2}}
+
+/* 乘除法 */
+.tf-stars-line{word-break:keep-all} /* 一份星星不拆成两行 */
+.tf-heaps{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;min-height:120px;align-content:start}
+.tf-heap{display:grid;grid-template-columns:repeat(3,20px);grid-auto-rows:20px;gap:2px;align-content:start;background:var(--ink);padding:4px}
+.tf-heap span{border:3px solid;background:#7cb342;border-color:#aed581 #4b7a26 #4b7a26 #aed581}
+.tf-heap .tf-b{background:#ef5350;border-color:#ff9a94 #a02320 #a02320 #ff9a94}
+.tf-heap .tf-in{animation:tf-in .3s}
+@media(max-height:480px){.tf-heaps{min-height:60px;gap:5px}.tf-heap{grid-template-columns:repeat(3,13px);grid-auto-rows:13px;padding:3px}.tf-heap span{border-width:2px}}
+@media(prefers-reduced-motion:reduce){.tf-heap .tf-in{animation:none}}

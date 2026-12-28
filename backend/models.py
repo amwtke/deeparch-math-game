@@ -371,6 +371,48 @@ class TaFangBank(BaseModel):
     items: list[TaFangItem]
 
 
+class ChengChuPic(BaseModel):
+    """"帮帮我"里画的方块:一份几个、有几份。"""
+    per: int
+    count: int
+    ask: str            # total 问一共几个 / count 问有几份
+
+
+class ChengChuItem(BaseModel):
+    """塔防里的一道乘除法题 (backend/cheng_chu.py)。答案不发给前端。"""
+    id: str
+    kind: str           # 题型,如 MUL / SELF;前端按题型轮着出
+    sets: list[str]     # 出现在哪几个玩法里: mul / div / think
+    sentence: str       # "{}" 是空格
+    choices: list[str]
+    clue: str
+    why: str
+    level: int          # 1 容易 / 2 / 3 难
+    focus: bool         # 试卷上错过的题型,多出现
+    pic: ChengChuPic | None
+
+
+class ChengChuBank(BaseModel):
+    items: list[ChengChuItem]
+
+
+class ChengChuSubmit(BaseModel):
+    item_id: str = Field(..., max_length=20)
+    user_answer: str = Field(..., max_length=20)
+    elapsed_ms: int = Field(..., ge=0)
+    used_hint: bool = False
+    current_combo: int = Field(..., ge=0)
+
+
+class ChengChuResult(BaseModel):
+    correct: bool
+    coins_earned: int
+    new_combo: int
+    new_badges: list[str]
+    today_done: int
+    daily_target_reached: bool
+
+
 # ============== 海底钓鱼 (diao-yu) ==============
 
 class FishCatch(BaseModel):

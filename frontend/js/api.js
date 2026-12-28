@@ -35,6 +35,9 @@ const Api = {
   // 蛋糕保卫战 (ta-fang) 的英语题,海底钓鱼 (diao-yu) 也用;填空题判分用 submitGrammarAnswer,有 ask 的题用 submitTaFangAnswer
   getTaFangBank: () => apiGet('/api/ta-fang/bank'),
   submitTaFangAnswer: (payload) => apiPost('/api/ta-fang/answer', payload),
+  // 蛋糕保卫战的乘除法题
+  getChengChuBank: () => apiGet('/api/ta-fang/cheng-chu'),
+  submitChengChuAnswer: (payload) => apiPost('/api/ta-fang/cheng-chu', payload),
 
   // 海底钓鱼 (diao-yu) 的图鉴
   getFishAlbum: () => apiGet('/api/diao-yu/album'),
