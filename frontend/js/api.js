@@ -42,6 +42,11 @@ const Api = {
   // 海底钓鱼 (diao-yu) 的图鉴
   getFishAlbum: () => apiGet('/api/diao-yu/album'),
   catchFish: (kind, count = 1) => apiPost('/api/diao-yu/catch', { kind, count }),
+  // 鱼竿商城:四个都返回最新的金币、宝石和鱼竿
+  getRodShop: () => apiGet('/api/diao-yu/rods'),
+  buyRod: (kind) => apiPost('/api/diao-yu/rods/buy', { kind }),
+  upgradeRod: (kind, level) => apiPost('/api/diao-yu/rods/upgrade', { kind, level }),
+  equipRod: (kind) => apiPost('/api/diao-yu/rods/equip', { kind }),
 
   // 英语阅读闯关 (yue-du)
   getReadingBank: () => apiGet('/api/reading/bank'),

@@ -12,6 +12,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Literal
 
+from . import diao_yu
 from .cosmetics import SLOTS
 
 DB_PATH = Path(__file__).parent.parent / "data" / "game.db"
@@ -61,6 +62,14 @@ def _ensure_player_state_columns(conn: sqlite3.Connection) -> None:
         conn.execute(
             "ALTER TABLE player_state ADD COLUMN grammar_unlock_all INTEGER DEFAULT 0"
         )
+    if "gems" not in cols:
+        # 海底钓鱼的宝石。以前钓到的鱼也补发宝石,孩子不吃亏
+        conn.execute("ALTER TABLE player_state ADD COLUMN gems INTEGER DEFAULT 0")
+        earned = sum(diao_yu.gems_for(r["kind"], r["count"])
+                     for r in conn.execute("SELECT kind, count FROM fish_album"))
+        conn.execute("UPDATE player_state SET gems = ? WHERE id = 1", (earned,))
+    if "equipped_rod" not in cols:
+        conn.execute("ALTER TABLE player_state ADD COLUMN equipped_rod TEXT DEFAULT 'wood'")
 
 
 def init_db() -> None:
@@ -163,6 +172,13 @@ def init_db() -> None:
             kind TEXT PRIMARY KEY,          -- backend/diao_yu.py 的 FISH_KINDS
             count INTEGER NOT NULL DEFAULT 0,
             first_at TEXT DEFAULT (datetime('now', 'localtime'))
+        );
+
+        -- 买到的鱼竿:每根一行 (送的木头竿不在里面)。宝石和正在用的鱼竿在 player_state 里
+        CREATE TABLE IF NOT EXISTS fish_rods (
+            kind TEXT PRIMARY KEY,          -- backend/diao_yu.py 的 RODS
+            level INTEGER NOT NULL DEFAULT 1,
+            bought_at TEXT DEFAULT (datetime('now', 'localtime'))
         );
 
         CREATE TABLE IF NOT EXISTS reading_answers (
@@ -493,11 +509,12 @@ def reset_all() -> None:
         c.execute("DELETE FROM reading_answers")
         c.execute("DELETE FROM reading_progress")
         c.execute("DELETE FROM fish_album")
+        c.execute("DELETE FROM fish_rods")
         c.execute("DELETE FROM daily_log")
         c.execute("UPDATE player_state SET total_coins=0, total_correct=0, "
                   "total_answered=0, best_combo=0, badges='{}', "
                   "owned_cosmetics='[]', equipped_cosmetics='{}', "
-                  "grammar_unlock_all=0 WHERE id=1")
+                  "grammar_unlock_all=0, gems=0, equipped_rod='wood' WHERE id=1")
 
 
 # ============== 分解游戏 (chai-kuang) ==============
@@ -733,8 +750,9 @@ def get_reading_progress() -> dict[str, dict]:
 # ============== 海底钓鱼 (diao-yu) 的图鉴 ==============
 
 def add_fish(kind: str, count: int) -> int:
-    """图鉴里记上钓到的鱼,返回这种鱼一共钓到几条。"""
+    """图鉴里记上钓到的鱼,发宝石,返回这种鱼一共钓到几条。"""
     with get_conn() as conn:
+        conn.execute("UPDATE player_state SET gems = gems + ? WHERE id = 1", (diao_yu.gems_for(kind, count),))
         conn.execute(
             """INSERT INTO fish_album (kind, count) VALUES (?, ?)
                ON CONFLICT(kind) DO UPDATE SET count = count + excluded.count""",
@@ -746,3 +764,73 @@ def add_fish(kind: str, count: int) -> int:
 def get_fish_album() -> dict[str, int]:
     with get_conn() as conn:
         return {r["kind"]: r["count"] for r in conn.execute("SELECT kind, count FROM fish_album")}
+
+
+# ============== 海底钓鱼 (diao-yu) 的鱼竿商城 ==============
+
+class RodError(Exception):
+    """买鱼竿、升级、换鱼竿没成功。reason 会原样发给前端。"""
+    def __init__(self, reason: Literal["insufficient", "already_owned", "not_owned", "wrong_level"]):
+        super().__init__(reason)
+        self.reason = reason
+
+
+def _rod_shop(conn: sqlite3.Connection) -> dict[str, Any]:
+    row = conn.execute("SELECT total_coins, gems, equipped_rod FROM player_state WHERE id = 1").fetchone()
+    levels = {r["kind"]: r["level"] for r in conn.execute("SELECT kind, level FROM fish_rods")}
+    return {"coins": row["total_coins"], "gems": row["gems"], "equipped": row["equipped_rod"],
+            "levels": {diao_yu.STARTER_ROD: 1, **levels}}
+
+
+def get_rod_shop() -> dict[str, Any]:
+    """金币、宝石、正在用的鱼竿、每根买到的鱼竿几级。"""
+    with get_conn() as conn:
+        return _rod_shop(conn)
+
+
+def _pay(conn: sqlite3.Connection, pay: str, price: int) -> None:
+    column = {"coins": "total_coins", "gems": "gems"}[pay]
+    done = conn.execute(
+        f"UPDATE player_state SET {column} = {column} - ? WHERE id = 1 AND {column} >= ?", (price, price))
+    if not done.rowcount:
+        raise RodError("insufficient")
+
+
+# 下面三个都是"先查再改":先 BEGIN IMMEDIATE 占住数据库,连点两下也不会扣两次。
+# 中途 raise 的话 get_conn 不会 commit,什么都不会改。
+
+def buy_rod(kind: str) -> dict[str, Any]:
+    """买一根鱼竿,买完直接装上。"""
+    rod = diao_yu.RODS[kind]
+    with get_conn() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        if kind in _rod_shop(conn)["levels"]:
+            raise RodError("already_owned")
+        _pay(conn, rod["pay"], rod["price"])
+        conn.execute("INSERT INTO fish_rods (kind) VALUES (?)", (kind,))
+        conn.execute("UPDATE player_state SET equipped_rod = ? WHERE id = 1", (kind,))
+        return _rod_shop(conn)
+
+
+def upgrade_rod(kind: str, level: int) -> dict[str, Any]:
+    """用宝石把鱼竿升到 level 级 (只能一级一级升),升完直接装上。"""
+    with get_conn() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        now = _rod_shop(conn)["levels"].get(kind)
+        if now is None:
+            raise RodError("not_owned")
+        if kind == diao_yu.STARTER_ROD or level != now + 1 or level > diao_yu.MAX_LEVEL:
+            raise RodError("wrong_level")
+        _pay(conn, "gems", diao_yu.UPGRADE_GEMS[level])
+        conn.execute("UPDATE fish_rods SET level = ? WHERE kind = ?", (level, kind))
+        conn.execute("UPDATE player_state SET equipped_rod = ? WHERE id = 1", (kind,))
+        return _rod_shop(conn)
+
+
+def equip_rod(kind: str) -> dict[str, Any]:
+    with get_conn() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        if kind not in _rod_shop(conn)["levels"]:
+            raise RodError("not_owned")
+        conn.execute("UPDATE player_state SET equipped_rod = ? WHERE id = 1", (kind,))
+        return _rod_shop(conn)

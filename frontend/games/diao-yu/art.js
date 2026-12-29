@@ -121,12 +121,12 @@ function sprite(kind) { return cache[kind] ||= [0, 1].map(t => pixelate(FISH[kin
 
 // 小渔船 + 拿鱼竿的小猫。鱼竿尖在 (ROD.x, ROD.y)
 const ROD = { x: 66, y: 9 };
-function boat() {
-  return cache.boat ||= pixelate(72, 52, p => {
+function boat(noRod) { // noRod:不画鱼竿,换别的鱼竿时用 (rods.js)
+  return cache[noRod ? 'boat0' : 'boat'] ||= pixelate(72, 52, p => {
     p.box(21, 3, 2, 33, '#7a4f28'); for (let i = 0; i < 4; i++) p.poly(i % 2 ? '#fff' : '#ff5d6c', 20, 5 + i * 6, 20, 11 + i * 6, 5 - i, 11 + i * 6, 7 - i, 5 + i * 6); p.poly('#ffd600', 23, 2, 30, 4, 23, 7);
     p.poly('#a8682f', 1, 35, 60, 35, 53, 50, 8, 50); p.box(1, 34, 60, 3, '#d99a55'); p.poly('#7a4f28', 5, 43, 57, 43, 56, 45, 6, 45); [18, 30, 42].forEach(x => { p.oval(x, 40, 2, 2, '#ffe9b8'); });
     p.box(36, 24, 10, 11, '#29a3dc'); p.oval(41, 18, 7, 6, '#ffb74d'); p.poly('#ffb74d', 35, 15, 35, 9, 40, 13); p.poly('#ffb74d', 42, 13, 47, 9, 47, 15); p.box(38, 17, 2, 2, INK); p.box(43, 17, 2, 2, INK); p.box(40, 20, 2, 1, '#c2585f'); p.box(45, 26, 7, 3, '#ffb74d');
-    p.poly('#5d3a1a', 49, 30, 51, 31, ROD.x + 1, ROD.y, ROD.x - 1, ROD.y - 1);
+    if (!noRod) p.poly('#5d3a1a', 49, 30, 51, 31, ROD.x + 1, ROD.y, ROD.x - 1, ROD.y - 1);
   });
 }
 const PEARL = () => cache.pearl ||= pixelate(16, 16, p => { p.oval(8, 8, 6, 6, '#f3eefc'); p.oval(9, 10, 4, 3, '#d9cdf0'); p.box(5, 4, 3, 2, '#fff'); });
@@ -148,5 +148,5 @@ function scenery(W, H, sea) {
   return e;
 }
 
-window.DiaoYuArt = { FISH, sprite, boat, ROD, scenery, PEARL, INK };
+window.DiaoYuArt = { pixelate, FISH, sprite, boat, ROD, scenery, PEARL, INK };
 })();

@@ -9,3 +9,32 @@ FISH_KINDS = (
     "seahorse", "octopus", "whale", "dolphin", "narwhal", "orca",  # 稀有
     "silver",  # 鱼群里的小银鱼
 )
+
+# ---------- 宝石和鱼竿商城 ----------
+# 钓上来的鱼给几颗宝石:普通的鱼 1 颗,稀有的 5 颗。鱼群里的小银鱼不给 (点得太快了)。
+RARE_KINDS = ("seahorse", "octopus", "whale", "dolphin", "narwhal", "orca")
+GEMS, RARE_GEMS = 1, 5
+
+
+def gems_for(kind: str, count: int = 1) -> int:
+    if kind == "silver":
+        return 0
+    return (RARE_GEMS if kind in RARE_KINDS else GEMS) * count
+
+
+# 鱼竿:用什么买 (coins 平台金币 / gems 宝石)、多少钱、收线快多少倍。想调价格就改这里,前端从接口拿。
+# 名字、颜色、特效在 frontend/games/diao-yu/rods.js 的 RODS 里,加新鱼竿两边都要加。
+STARTER_ROD = "wood"  # 一开始就有,没有特效,也不能升级
+RODS: dict[str, dict] = {
+    "wood":    {"pay": "coins", "price": 0,    "speed": 1.0},
+    "bubble":  {"pay": "coins", "price": 200,  "speed": 1.05},
+    "ice":     {"pay": "gems",  "price": 30,   "speed": 1.1},
+    "fire":    {"pay": "coins", "price": 500,  "speed": 1.1},
+    "rainbow": {"pay": "gems",  "price": 60,   "speed": 1.15},
+    "thunder": {"pay": "coins", "price": 1000, "speed": 1.2},
+    "galaxy":  {"pay": "coins", "price": 2000, "speed": 1.25},
+    "dragon":  {"pay": "gems",  "price": 120,  "speed": 1.3},
+}
+MAX_LEVEL = 3
+UPGRADE_GEMS = {2: 15, 3: 30}  # 升到 2 级、3 级各要几颗宝石
+LEVEL_SPEED = 0.1              # 每升一级,收线再快一点

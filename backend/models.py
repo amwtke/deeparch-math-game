@@ -424,7 +424,32 @@ class FishCatchResult(BaseModel):
     kind: str
     count: int      # 这种鱼一共钓到几条
     is_new: bool    # 第一次钓到
+    gems_earned: int  # 这次得到几颗宝石
 
 
 class FishAlbum(BaseModel):
     caught: dict[str, int]  # 没钓到过的鱼不在里面
+
+
+class RodPrice(BaseModel):
+    pay: str        # coins 平台金币 / gems 宝石
+    price: int
+    speed: float    # 1 级时收线快多少倍
+
+
+class RodShop(BaseModel):
+    coins: int
+    gems: int
+    equipped: str
+    levels: dict[str, int]          # 买到的鱼竿各几级,没买的不在里面
+    rods: dict[str, RodPrice]       # 商城里的全部鱼竿
+    upgrade_gems: dict[int, int]    # 升到几级要几颗宝石
+    level_speed: float              # 每升一级收线再快多少
+
+
+class RodRequest(BaseModel):
+    kind: str = Field(..., max_length=16)
+
+
+class RodUpgradeRequest(RodRequest):
+    level: int = Field(..., ge=2, le=9)  # 想升到几级 (连点两下时第二下会被挡住)
