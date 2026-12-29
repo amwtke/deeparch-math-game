@@ -187,7 +187,7 @@ function create(host) {
     if (off.signal.aborted || g.q !== q) return;
     if (r.correct) {
       g.combo = r.new_combo ?? g.combo + 1; q.coins = r.coins_earned || 0; q.done = f.text; const w = g.wrongs.get(q.id); if (w) w.answer = f.text;
-      const rare = Math.random() < RARE && Object.keys(FISH).find(k => FISH[k].rare && FISH[k].depth === FISH[f.kind].depth); if (rare) { f.kind = rare; SFX.rare(); splash(f.x, f.y, 24); }
+      const rare = Math.random() < RARE && shuffle(Object.keys(FISH).filter(k => FISH[k].rare && FISH[k].depth === FISH[f.kind].depth))[0]; if (rare) { f.kind = rare; SFX.rare(); splash(f.x, f.y, 24); }
       window.Audio.combo(Math.min(8, g.combo)); reelIn(f); return;
     }
     g.combo = 0; q.misses++; q.helped = true; q.note = `不是 ${f.text}。${q.clue}`; g.wrongs.set(q.id, { q, times: (g.wrongs.get(q.id)?.times || 0) + 1 }); window.Audio.wrong(); letGo(f, true);

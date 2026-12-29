@@ -5,6 +5,7 @@
 """
 FISH_KINDS = (
     "clown", "tang", "parrot", "puffer", "turtle", "sail", "shark", "ray", "angler",
-    "seahorse", "octopus", "whale",  # 稀有
+    "jelly", "angel", "flying", "sunfish", "squid", "lion", "hammer", "eel", "crab",
+    "seahorse", "octopus", "whale", "dolphin", "narwhal", "orca",  # 稀有
     "silver",  # 鱼群里的小银鱼
 )
