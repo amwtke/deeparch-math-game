@@ -7,8 +7,10 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import pytest
+
 from backend import db
-from backend.diao_yu import FISH_KINDS
+from backend.diao_yu import FISH_KINDS, RARE_KINDS, RODS, ROD_FISH, UPGRADE_GEMS
 
 
 def _modes() -> list[str]:
@@ -40,8 +42,8 @@ def test_meaning_answers_keep_the_game_they_came_from(client):
 def test_album_starts_empty_and_counts_catches(client):
     assert client.get("/api/diao-yu/album").json() == {"caught": {}}
     r = client.post("/api/diao-yu/catch", json={"kind": "clown"})
-    assert r.json() == {"kind": "clown", "count": 1, "is_new": True}
-    assert client.post("/api/diao-yu/catch", json={"kind": "clown"}).json() == {"kind": "clown", "count": 2, "is_new": False}
+    assert r.json() == {"kind": "clown", "count": 1, "is_new": True, "gems_earned": 1}
+    assert client.post("/api/diao-yu/catch", json={"kind": "clown"}).json() == {"kind": "clown", "count": 2, "is_new": False, "gems_earned": 1}
     assert client.post("/api/diao-yu/catch", json={"kind": "silver", "count": 9}).json()["count"] == 9
     assert client.get("/api/diao-yu/album").json() == {"caught": {"clown": 2, "silver": 9}}
 
@@ -78,3 +80,116 @@ def test_backend_and_drawings_list_the_same_fish():
     art = (Path(__file__).parent.parent / "frontend/games/diao-yu/art.js").read_text(encoding="utf-8")
     drawn = re.findall(r"^  (\w+): \{ name: '", art, re.M)
     assert sorted(drawn) == sorted(FISH_KINDS)
+
+
+# ---------- 宝石和鱼竿商城 ----------
+
+def _money(coins: int = 0, gems: int = 0) -> None:
+    with db.get_conn() as conn:
+        conn.execute("UPDATE player_state SET total_coins = ?, gems = ? WHERE id = 1", (coins, gems))
+
+
+def _shop(client) -> dict:
+    return client.get("/api/diao-yu/rods").json()
+
+
+def test_fish_give_gems(client):
+    for kind, count, gems in (("clown", 1, 1), ("whale", 1, 5), ("silver", 16, 0)):
+        assert client.post("/api/diao-yu/catch", json={"kind": kind, "count": count}).json()["gems_earned"] == gems
+    assert _shop(client)["gems"] == 6
+
+
+def test_shop_starts_with_the_wooden_rod(client):
+    shop = _shop(client)
+    assert (shop["equipped"], shop["levels"], shop["coins"], shop["gems"]) == ("wood", {"wood": 1}, 0, 0)
+    assert set(shop["rods"]) == set(RODS)
+
+
+@pytest.mark.parametrize("kind", [k for k in RODS if k != "wood"])
+def test_every_rod_can_be_bought_and_fully_upgraded(client, kind):
+    rod, gems = RODS[kind], sum(UPGRADE_GEMS.values())
+    _money(**{"coins": 7, "gems": gems, rod["pay"]: rod["price"] + (gems if rod["pay"] == "gems" else 7)})
+    shop = client.post("/api/diao-yu/rods/buy", json={"kind": kind}).json()
+    assert shop["equipped"] == kind and shop["levels"][kind] == 1
+    for level in UPGRADE_GEMS:
+        shop = client.post("/api/diao-yu/rods/upgrade", json={"kind": kind, "level": level}).json()
+    assert (shop["levels"][kind], shop["coins"], shop["gems"]) == (3, 7, 0)  # 刚好花完,金币一颗不多扣
+
+
+def test_not_enough_money_changes_nothing(client):
+    _money(coins=RODS["bubble"]["price"] - 1, gems=RODS["ice"]["price"] - 1)
+    before = _shop(client)
+    for kind in ("bubble", "ice"):
+        r = client.post("/api/diao-yu/rods/buy", json={"kind": kind})
+        assert (r.status_code, r.json()["detail"]) == (400, "insufficient")
+    assert _shop(client) == before
+
+
+def test_double_taps_pay_once(client):
+    _money(coins=9999, gems=9999)
+    buy, up = {"kind": "fire"}, {"kind": "fire", "level": 2}
+    assert client.post("/api/diao-yu/rods/buy", json=buy).status_code == 200
+    assert client.post("/api/diao-yu/rods/buy", json=buy).json()["detail"] == "already_owned"
+    assert client.post("/api/diao-yu/rods/upgrade", json=up).status_code == 200
+    assert client.post("/api/diao-yu/rods/upgrade", json=up).json()["detail"] == "wrong_level"
+    shop = _shop(client)
+    assert (shop["coins"], shop["gems"]) == (9999 - RODS["fire"]["price"], 9999 - UPGRADE_GEMS[2])
+
+
+def test_only_owned_rods_can_be_used_or_upgraded(client):
+    _money(coins=9999, gems=9999)
+    for path, body in (("equip", {"kind": "dragon"}), ("upgrade", {"kind": "dragon", "level": 2})):
+        assert client.post(f"/api/diao-yu/rods/{path}", json=body).json()["detail"] == "not_owned"
+    assert client.post("/api/diao-yu/rods/upgrade", json={"kind": "wood", "level": 2}).json()["detail"] == "wrong_level"
+    assert client.post("/api/diao-yu/rods/buy", json={"kind": "laser"}).status_code == 404
+    client.post("/api/diao-yu/rods/buy", json={"kind": "bubble"})
+    assert client.post("/api/diao-yu/rods/equip", json={"kind": "wood"}).json()["equipped"] == "wood"
+    db.reset_all()
+    assert _shop(client)["levels"] == {"wood": 1}
+
+
+def test_old_database_gets_gems_for_fish_already_caught(client):
+    client.post("/api/diao-yu/catch", json={"kind": "clown", "count": 7})
+    client.post("/api/diao-yu/catch", json={"kind": "orca"})
+    with db.get_conn() as conn:  # 装作是加商城以前的数据库
+        conn.execute("DROP TABLE fish_rods")
+        conn.execute("ALTER TABLE player_state DROP COLUMN gems")
+        conn.execute("ALTER TABLE player_state DROP COLUMN equipped_rod")
+    db.init_db()
+    db.init_db()  # 再启动一次不会重复发
+    assert (_shop(client)["gems"], _shop(client)["equipped"]) == (12, "wood")
+
+
+def test_backend_and_drawings_list_the_same_rods_and_rare_fish():
+    games = Path(__file__).parent.parent / "frontend/games/diao-yu"
+    rods = re.findall(r"^  (\w+): \{ name: '", (games / "rods.js").read_text(encoding="utf-8"), re.M)
+    assert sorted(rods) == sorted(RODS)
+    art = (games / "art.js").read_text(encoding="utf-8")
+    assert sorted(re.findall(r"^  (\w+): \{ name: '.*rare: true", art, re.M)) == sorted(RARE_KINDS)
+
+
+# ---------- 鱼竿引来的鱼 ----------
+
+@pytest.mark.parametrize("fish", ROD_FISH)
+def test_rod_fish_need_that_rod_at_that_level(client, fish):
+    rod, level = ROD_FISH[fish]
+    _money(coins=9999, gems=9999)
+    catch = lambda: client.post("/api/diao-yu/catch", json={"kind": fish})
+    other = "ice" if rod != "ice" else "fire"
+    client.post("/api/diao-yu/rods/buy", json={"kind": other})  # 别的鱼竿不算
+    assert (catch().status_code, catch().json()["detail"]) == (400, "need_better_rod")
+    client.post("/api/diao-yu/rods/buy", json={"kind": rod})
+    for step in range(2, level + 1):
+        assert catch().status_code == 400
+        client.post("/api/diao-yu/rods/upgrade", json={"kind": rod, "level": step})
+    assert client.get("/api/diao-yu/album").json() == {"caught": {}}
+    assert catch().json() == {"kind": fish, "count": 1, "is_new": True, "gems_earned": 3 if level == 1 else 5}
+
+
+def test_backend_and_drawings_agree_on_rod_fish():
+    art = (Path(__file__).parent.parent / "frontend/games/diao-yu/art.js").read_text(encoding="utf-8")
+    drawn = {k: (rod, int(lv)) for k, rod, lv in re.findall(r"^  (\w+): \{ name: '.*?rod: '(\w+)', lv: (\d)", art, re.M)}
+    assert drawn == ROD_FISH
+    ancient = re.findall(r"^  (\w+): \{ name: '.*ancient: true", art, re.M)
+    assert ancient and all(ROD_FISH[k][1] >= 2 for k in ancient)  # 远古的鱼只有升过级的鱼竿才钓得到
+    assert {rod for rod, level in ROD_FISH.values() if level == 1} == set(RODS) - {"wood"}  # 每根买来的鱼竿一级就有自己的鱼

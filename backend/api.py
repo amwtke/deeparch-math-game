@@ -13,7 +13,7 @@ from .models import (
     DecomposeAnswerSubmit, DecomposeAnswerResult,
     ChengChuBank, ChengChuResult, ChengChuSubmit,
     EquipCosmeticRequest, BuyCosmeticRequest,
-    FishAlbum, FishCatch, FishCatchResult,
+    FishAlbum, FishCatch, FishCatchResult, RodRequest, RodShop, RodUpgradeRequest,
     GrammarAnswerResult, GrammarAnswerSubmit, GrammarBank, GrammarBlankResult,
     GrammarPassageResult, GrammarPassageSubmit, GrammarProgress,
     GrammarStageFinish, GrammarStageProgress, GrammarStageResult, GrammarUnlockAllRequest,
@@ -536,8 +536,49 @@ def get_fish_album() -> FishAlbum:
 
 @router.post("/diao-yu/catch", response_model=FishCatchResult)
 def catch_fish(payload: FishCatch) -> FishCatchResult:
-    """鱼拉上船后记进图鉴。只是收集,不算答题,也不发金币。"""
+    """鱼拉上船后记进图鉴。只是收集,不算答题,也不发金币;给宝石,在鱼竿商城里用。"""
     if payload.kind not in diao_yu.FISH_KINDS:
         raise HTTPException(404, "unknown_fish")
+    if payload.kind in diao_yu.ROD_FISH:
+        rod, level = diao_yu.ROD_FISH[payload.kind]
+        if db.get_rod_shop()["levels"].get(rod, 0) < level:
+            raise HTTPException(400, "need_better_rod")
     count = db.add_fish(payload.kind, payload.count)
-    return FishCatchResult(kind=payload.kind, count=count, is_new=count == payload.count)
+    return FishCatchResult(kind=payload.kind, count=count, is_new=count == payload.count,
+                           gems_earned=diao_yu.gems_for(payload.kind, payload.count))
+
+
+# ============== 海底钓鱼 (diao-yu) 的鱼竿商城 ==============
+
+def _rod_shop(change, *args) -> RodShop:
+    try:
+        state = change(*args)
+    except db.RodError as e:
+        raise HTTPException(400, e.reason)
+    return RodShop(**state, rods=diao_yu.RODS, upgrade_gems=diao_yu.UPGRADE_GEMS, level_speed=diao_yu.LEVEL_SPEED)
+
+
+def _known_rod(kind: str) -> str:
+    if kind not in diao_yu.RODS:
+        raise HTTPException(404, "unknown_rod")
+    return kind
+
+
+@router.get("/diao-yu/rods", response_model=RodShop)
+def get_rods() -> RodShop:
+    return _rod_shop(db.get_rod_shop)
+
+
+@router.post("/diao-yu/rods/buy", response_model=RodShop)
+def buy_rod(payload: RodRequest) -> RodShop:
+    return _rod_shop(db.buy_rod, _known_rod(payload.kind))
+
+
+@router.post("/diao-yu/rods/upgrade", response_model=RodShop)
+def upgrade_rod(payload: RodUpgradeRequest) -> RodShop:
+    return _rod_shop(db.upgrade_rod, _known_rod(payload.kind), payload.level)
+
+
+@router.post("/diao-yu/rods/equip", response_model=RodShop)
+def equip_rod(payload: RodRequest) -> RodShop:
+    return _rod_shop(db.equip_rod, _known_rod(payload.kind))
