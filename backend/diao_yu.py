@@ -3,22 +3,34 @@
 鱼的名字和画都在 frontend/games/diao-yu/art.js 的 FISH 里,这里只列 key,
 用来挡住写错的名字。加新鱼两边都要加,tests/test_diao_yu_api.py 会检查。
 """
+# 鱼竿引来的鱼:要哪根鱼竿、升到几级才钓得到。远古的都要 2 级以上 (家长要求的:越厉害的鱼要越高级的鱼竿)
+ROD_FISH: dict[str, tuple[str, int]] = {
+    "blob": ("bubble", 1), "penguin": ("ice", 1), "lava": ("fire", 1), "bunny": ("rainbow", 1),
+    "volt": ("thunder", 1), "starry": ("galaxy", 1), "golden": ("dragon", 1),
+    # 远古的
+    "ammonite": ("bubble", 2), "trilobite": ("ice", 2), "anomalo": ("fire", 2), "ichthyo": ("rainbow", 3),
+    "helico": ("thunder", 3), "plesio": ("galaxy", 3), "dunk": ("dragon", 2), "megalo": ("dragon", 3), "mosa": ("dragon", 3),
+}
 FISH_KINDS = (
     "clown", "tang", "parrot", "puffer", "turtle", "sail", "shark", "ray", "angler",
     "jelly", "angel", "flying", "sunfish", "squid", "lion", "hammer", "eel", "crab",
     "seahorse", "octopus", "whale", "dolphin", "narwhal", "orca",  # 稀有
+    *ROD_FISH,
     "silver",  # 鱼群里的小银鱼
 )
 
 # ---------- 宝石和鱼竿商城 ----------
-# 钓上来的鱼给几颗宝石:普通的鱼 1 颗,稀有的 5 颗。鱼群里的小银鱼不给 (点得太快了)。
+# 钓上来的鱼给几颗宝石:普通的鱼 1 颗,稀有的 5 颗,鱼竿引来的 1 级竿 3 颗、2 级和 3 级竿 5 颗。鱼群里的小银鱼不给 (点得太快了)。
 RARE_KINDS = ("seahorse", "octopus", "whale", "dolphin", "narwhal", "orca")
 GEMS, RARE_GEMS = 1, 5
+ROD_GEMS = {1: 3, 2: 5, 3: 5}
 
 
 def gems_for(kind: str, count: int = 1) -> int:
     if kind == "silver":
         return 0
+    if kind in ROD_FISH:
+        return ROD_GEMS[ROD_FISH[kind][1]] * count
     return (RARE_GEMS if kind in RARE_KINDS else GEMS) * count
 
 

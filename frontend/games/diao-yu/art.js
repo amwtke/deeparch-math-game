@@ -33,7 +33,7 @@ function pixelate(w, h, draw, outline = true) {
   c.putImageData(img, 0, 0); return e;
 }
 
-// 每种鱼:名字、画布大小、住多深 (0 浅 1 中 2 深)、要摇几圈、是不是稀有、怎么画 (头朝右;t 是尾巴摆动,0 或 1)
+// 每种鱼:名字、画布大小、住多深 (0 浅 1 中 2 深)、要摇几圈、是不是稀有 (rare)、要用哪根鱼竿 (rod)、几级才行 (lv)、是不是远古的 (ancient)、怎么画 (头朝右;t 是尾巴摆动,0 或 1)
 const FISH = {
   clown: { name: '小丑鱼', w: 32, h: 22, depth: 0, turns: 2.5, draw(p, t) {
     p.poly('#f4511e', 9, 11, 2, 4 + t * 2, 2, 18 - t * 2); p.poly('#f4511e', 13, 5, 19, 1, 23, 5); p.poly('#f4511e', 15, 16, 19, 20, 21, 16);
@@ -112,6 +112,57 @@ const FISH = {
   orca: { name: '虎鲸', w: 72, h: 38, depth: 2, turns: 6, rare: true, draw(p, t) {
     p.poly('#34435e', 13, 23, 1, 14 + t * 4, 6, 23 + t, 2, 31 - t, 14, 27); p.poly('#34435e', 29, 15, 31, 2, 36, 3, 43, 15); p.oval(41, 23, 28, 11, '#34435e');
     p.inside(41, 23, 28, 11, () => { p.oval(50, 34, 22, 7, '#fff'); p.oval(24, 28, 7, 4, '#fff'); p.oval(33, 14, 7, 2, '#7f8fa9'); }); p.oval(55, 18, 5, 2.6, '#fff'); p.poly('#26324a', 42, 28, 34, 37 - t, 50, 31); p.eye(61, 19); p.box(62, 25, 6, 1, INK); } },
+  // 鱼竿引来的鱼:装上 rod 那根鱼竿、升到 lv 级才会现身。ancient 是远古的,都要 2 级以上
+  blob: { name: '水滴鱼', w: 40, h: 32, depth: 2, turns: 4, rod: 'bubble', lv: 1, draw(p, t) {
+    p.poly('#e59aa8', 10, 19, 1, 13 + t * 2, 1, 27 - t * 2); p.poly('#e59aa8', 16, 27, 11, 31, 22, 29); p.oval(22, 17, 14, 12, '#f8bbd0'); p.inside(22, 17, 14, 12, () => { p.oval(17, 9, 8, 3, '#fde3ec'); p.oval(24, 29, 14, 5, '#f09cb5'); });
+    p.oval(31, 17, 5, 4, '#f48fb1'); p.eye(23, 10); p.eye(33, 10); p.box(26, 24, 8, 1, INK); p.box(25, 25, 1, 1, INK); p.box(34, 25, 1, 1, INK); } },
+  ammonite: { name: '菊石', w: 40, h: 32, depth: 0, turns: 3.5, rod: 'bubble', lv: 2, ancient: true, draw(p, t) {
+    for (let i = 0; i < 4; i++) { const y = 17 + i * 3, s = (i % 2 ? 1 : -1) * t; p.box(26, y, 8, 2, '#f4a7a0'); p.box(33, y + s, 5 - i % 2 * 2, 2, '#f4a7a0'); } p.oval(27, 20, 5, 6, '#ffccbc'); p.oval(15, 15, 13, 13, '#c97b3d');
+    p.inside(15, 15, 13, 13, () => { for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283; p.poly('#eab676', 15, 15, 15 + Math.cos(a) * 15, 15 + Math.sin(a) * 15, 15 + Math.cos(a + .22) * 15, 15 + Math.sin(a + .22) * 15); } p.oval(15, 15, 8, 8, '#8a4b20'); p.oval(15, 15, 7, 7, '#d99350'); p.oval(16, 15, 4.5, 4.5, '#8a4b20'); p.oval(16, 15, 3.4, 3.4, '#f0c890'); p.box(16, 15, 2, 1, '#8a4b20'); }); p.eye(26, 15); } },
+  penguin: { name: '企鹅', w: 44, h: 28, depth: 0, turns: 3, rod: 'ice', lv: 1, draw(p, t) {
+    p.poly('#ff9800', 8, 14, 1, 10 + t * 2, 2, 14, 9, 17); p.poly('#ff9800', 8, 17, 1, 20 - t * 2, 3, 23 - t, 10, 20); p.oval(20, 15, 14, 8, '#2f3e5c'); p.inside(20, 15, 14, 8, () => p.oval(23, 21, 14, 6, '#fff')); p.oval(33, 12, 7, 7, '#2f3e5c'); p.oval(35, 14, 4, 4, '#fff'); p.poly('#ffb300', 38, 11, 44, 14, 38, 16);
+    p.poly('#1d2940', 25, 14, 12, t ? 24 : 5, 11, t ? 21 : 8, 19, 16); p.eye(34, 9); } },
+  trilobite: { name: '三叶虫', w: 44, h: 30, depth: 2, turns: 4, rod: 'ice', lv: 2, ancient: true, draw(p, t) {
+    for (let i = 0; i < 7; i++) { const x = 7 + i * 4, s = (i + t) % 2; p.box(x - s, 3 + Math.abs(3 - i) * .6, 1, 5, '#6d4c33'); p.box(x - s, 22 - Math.abs(3 - i) * .6, 1, 5, '#6d4c33'); } p.box(36, 9 - t, 7, 1, '#6d4c33'); p.box(36, 20 + t, 7, 1, '#6d4c33');
+    p.oval(19, 15, 16, 10, '#a1784f'); p.inside(19, 15, 16, 10, () => { p.box(2, 11, 28, 8, '#c79a69'); for (let x = 5; x < 28; x += 4) p.box(x, 3, 1, 24, '#6d4c33'); }); p.oval(32, 15, 7, 10, '#b88a5a'); p.oval(33, 15, 4, 5, '#d9b07c'); p.eye(32, 6); p.eye(32, 21); } },
+  lava: { name: '岩浆鱼', w: 40, h: 30, depth: 1, turns: 4, rod: 'fire', lv: 1, draw(p, t) {
+    p.poly('#ff6d00', 11, 16, 1, 6 + t * 2, 5, 14, 0, 17, 5, 20, 1, 27 - t * 2); p.poly('#ff6d00', 13, 9, 14, 1 + t, 19, 6, 22, 0 + t, 26, 6, 30, 2 + t, 31, 10); p.oval(23, 17, 13, 9, '#4a2c2a');
+    p.inside(23, 17, 13, 9, () => { p.poly('#ff9100', 10, 12, 16, 14, 19, 9, 21, 9, 18, 16, 11, 14); p.poly('#ffd740', 14, 24, 18, 19, 24, 21, 28, 17, 29, 19, 25, 23, 19, 21, 16, 26); p.box(24, 12, 2, 4, '#ff9100'); p.box(22, 11, 3, 2, '#ff9100'); }); p.poly('#ff6d00', 21, 19, 15, 23 + t, 19, 25); p.eye(29, 12, 3); p.box(32, 20, 4, 1, '#ffd740'); } },
+  anomalo: { name: '奇虾', w: 62, h: 32, depth: 1, turns: 4.5, rod: 'fire', lv: 2, ancient: true, draw(p, t) {
+    p.poly('#ef6c00', 10, 15, 1, 6 + t, 4, 5 + t, 14, 13); p.poly('#ef6c00', 10, 17, 1, 26 - t, 4, 27 - t, 14, 19); for (let i = 0; i < 7; i++) { const x = 11 + i * 5, s = (i + t) % 2 * 2; p.poly('#ffb74d', x, 13, x - 3, 5 + s, x + 3, 5 + s, x + 5, 13); p.poly('#ffb74d', x, 19, x - 3, 27 - s, x + 3, 27 - s, x + 5, 19); }
+    p.oval(26, 16, 18, 6, '#f4703a'); p.inside(26, 16, 18, 6, () => { for (let x = 10; x < 44; x += 5) p.box(x, 9, 1, 14, '#b53d12'); }); p.oval(43, 16, 7, 7, '#f4703a');
+    p.poly('#d84315', 47, 11, 56, 8 + t, 61, 12 + t, 59, 15 + t, 55, 12 + t, 48, 14); p.poly('#d84315', 47, 21, 56, 24 - t, 61, 20 - t, 59, 17 - t, 55, 20 - t, 48, 18); p.oval(42, 6, 3.5, 3.5, '#ffe0b2'); p.oval(42, 26, 3.5, 3.5, '#ffe0b2'); p.eye(41, 5); p.eye(41, 25); } },
+  bunny: { name: '海兔', w: 40, h: 28, depth: 0, turns: 3, rod: 'rainbow', lv: 1, draw(p, t) {
+    ['#ff5252', '#ffb300', '#66bb6a', '#29b6f6', '#ab47bc'].forEach((v, i) => p.oval(7 + i * 5, 12 - (i % 2 ? 2 : 0) - t * (i % 2), 3.5, 5, v)); p.poly('#f8bbd0', 27, 10, 25 - t, 1, 29 - t, 1, 31, 10); p.poly('#f8bbd0', 32, 10, 33 + t, 1, 37 + t, 2, 35, 11);
+    p.oval(19, 18, 17, 6, '#fff'); p.oval(31, 14, 7, 7, '#fff'); p.inside(19, 18, 17, 6, () => { p.box(0, 21, 40, 5, '#f8bbd0'); [[8, 17], [14, 16], [20, 17]].forEach(([x, y]) => p.box(x, y, 2, 2, '#29b6f6')); }); p.eye(32, 11); p.box(31, 17, 2, 1, '#f48fb1'); } },
+  ichthyo: { name: '鱼龙', w: 66, h: 32, depth: 1, turns: 5, rod: 'rainbow', lv: 3, ancient: true, draw(p, t) {
+    p.poly('#00796b', 13, 17, 2, 4 + t * 2, 8, 16, 2, 29 - t * 2); p.poly('#00796b', 26, 10, 27, 1, 37, 10); p.oval(31, 17, 20, 8, '#26a69a'); p.oval(46, 16, 8, 6, '#26a69a'); p.poly('#26a69a', 48, 13, 65, 17, 65, 19, 48, 21);
+    p.inside(31, 17, 20, 8, () => { p.oval(35, 25, 21, 6, '#e0f2f1'); for (let x = 16; x < 40; x += 6) p.box(x, 9, 2, 6, '#00796b'); }); p.box(52, 18, 12, 1, INK); for (let x = 53; x < 63; x += 3) p.box(x, 19, 1, 1, '#fff'); p.poly('#00796b', 37, 21, 28, 31 - t, 42, 24); p.eye(45, 12, 4); } },
+  volt: { name: '电鳗', w: 64, h: 28, depth: 1, turns: 4.5, rod: 'thunder', lv: 1, draw(p, t) {
+    for (let x = 2; x < 52; x++) { const y = 15 + Math.sin(x / 7 + t * 1.3) * 5 * (1 - x / 80), r = 2 + Math.min(3.5, x / 9); p.box(x, y - r, 1, r * 2, '#3949ab'); p.box(x, y + r - 2, 1, 3, '#7986cb'); if (x % 9 < 3) p.box(x, y - 2 + x % 9, 1, 2, '#ffe14d'); }
+    p.oval(53, 13, 9, 6, '#3949ab'); p.box(55, 16, 7, 1, INK); p.eye(54, 8, 3); for (const [x, y] of [[14, 2], [32, 1], [44, 22]]) { const q = y + t * 2; p.poly('#ffe14d', x + 3, q, x, q + 3, x + 2, q + 3, x, q + 6, x + 5, q + 2, x + 3, q + 2); } } },
+  helico: { name: '旋齿鲨', w: 68, h: 34, depth: 2, turns: 5.5, rod: 'thunder', lv: 3, ancient: true, draw(p, t) {
+    p.poly('#4a5d8f', 13, 16, 1, 3 + t * 2, 8, 15, 3, 28 - t * 2); p.poly('#4a5d8f', 26, 9, 29, 1, 38, 9); p.poly('#4a5d8f', 32, 20, 24, 31, 40, 21); p.oval(35, 15, 24, 8, '#7189c4'); p.poly('#7189c4', 48, 8, 67, 13, 66, 16, 48, 17); p.poly('#7189c4', 44, 21, 50, 28, 60, 28, 62, 23, 52, 18);
+    p.inside(35, 15, 24, 8, () => p.oval(34, 24, 24, 7, '#eef2fb')); p.poly('#5a1f33', 49, 17, 66, 16, 61, 22, 51, 21); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283 + t * .35; p.poly('#fff', 57 + Math.cos(a - .4) * 3, 21 + Math.sin(a - .4) * 3, 57 + Math.cos(a) * 6.5, 21 + Math.sin(a) * 6.5, 57 + Math.cos(a + .4) * 3, 21 + Math.sin(a + .4) * 3); } p.oval(57, 21, 3.5, 3.5, '#d7dff2'); p.oval(57, 21, 1.6, 1.6, '#8a3350'); p.eye(50, 10, 3); for (let x = 40; x < 46; x += 2) p.box(x, 13, 1, 5, '#4a5d8f'); } },
+  starry: { name: '星空海星', w: 36, h: 34, depth: 0, turns: 3.5, rod: 'galaxy', lv: 1, draw(p, t) {
+    const pts = []; for (let i = 0; i < 10; i++) { const a = i * .6283 - 1.571 + (t ? .1 : -.1), r = i % 2 ? 8 : 16; pts.push(18 + Math.cos(a) * r, 18 + Math.sin(a) * r); } p.poly('#5e35b1', ...pts); p.oval(18, 18, 9, 9, '#7e57c2'); p.oval(15, 14, 4, 2, '#b39ddb');
+    [[18, 5], [7, 14], [28, 14], [11, 28], [25, 28]].forEach(([x, y], i) => p.box(x - 1, y, 2, 2, (i + t) % 2 ? '#fff59d' : '#fff')); p.eye(13, 16); p.eye(20, 16); p.box(16, 22, 4, 1, INK); } },
+  plesio: { name: '蛇颈龙', w: 74, h: 40, depth: 1, turns: 5.5, rod: 'galaxy', lv: 3, ancient: true, draw(p, t) {
+    p.poly('#5a4bb0', 14, 26, 1, 22 + t * 3, 14, 31); for (let x = 38; x < 64; x++) { const k = (x - 38) / 26, y = 24 - Math.sin(k * 1.6) * 14, r = 5 - k * 2; p.box(x, y - r, 1, r * 2, '#8c7ae6'); p.box(x, y + r - 2, 1, 2, '#e4defc'); }
+    p.oval(28, 26, 17, 9, '#8c7ae6'); p.inside(28, 26, 17, 9, () => { p.oval(30, 35, 18, 6, '#e4defc'); [[18, 21], [24, 19], [30, 21], [36, 20], [21, 26]].forEach(([x, y]) => p.box(x, y, 2, 2, '#fff59d')); }); p.poly('#5a4bb0', 37, 29, 30, 39 - t * 3, 43, 32); p.poly('#5a4bb0', 20, 30, 10, 38 - t * 3, 26, 33); p.oval(65, 9, 7, 4.5, '#8c7ae6'); p.box(66, 11, 7, 1, INK); p.eye(64, 5); } },
+  golden: { name: '金龙鱼', w: 58, h: 28, depth: 1, turns: 4.5, rod: 'dragon', lv: 1, draw(p, t) {
+    p.poly('#e53935', 12, 15, 1, 6 + t * 2, 4, 15, 1, 25 - t * 2); p.poly('#e53935', 14, 10, 18, 3, 32, 9); p.poly('#e53935', 14, 19, 18, 26, 32, 20); p.oval(29, 15, 19, 7, '#ffb300'); p.oval(43, 14, 7, 6, '#ffca28');
+    p.inside(29, 15, 19, 7, () => { for (let y = 0; y < 4; y++) for (let x = 0; x < 8; x++) p.box(12 + x * 4 + y % 2 * 2, 9 + y * 3, 2, 2, '#ffe57f'); p.box(8, 20, 40, 3, '#fff3c4'); }); p.poly('#e53935', 38, 18, 31, 24 - t, 40, 21); p.box(49, 15, 6, 1, '#c62828'); p.box(54, 13 - t, 3, 2 + t, '#c62828'); p.box(48, 18, 5, 1, '#c62828'); p.box(52, 18, 3, 2 + t, '#c62828'); p.eye(43, 10, 3); } },
+  dunk: { name: '邓氏鱼', w: 62, h: 38, depth: 1, turns: 5.5, rod: 'dragon', lv: 2, ancient: true, draw(p, t) {
+    p.poly('#7d5a3c', 14, 20, 1, 9 + t * 2, 6, 20, 1, 31 - t * 2); p.poly('#7d5a3c', 20, 12, 24, 4, 32, 11); p.oval(26, 20, 16, 9, '#a67c52'); p.inside(26, 20, 16, 9, () => p.oval(24, 29, 16, 6, '#e8d3b0')); p.poly('#7d5a3c', 27, 25, 22, 35 - t, 34, 28);
+    p.oval(44, 19, 14, 14, '#8d99a6'); p.inside(44, 19, 14, 14, () => { p.oval(42, 10, 10, 4, '#b7c1cb'); p.box(38, 4, 1, 30, '#5b6773'); p.box(30, 20, 14, 1, '#5b6773'); p.poly('#4a1f2b', 44, 21, 60, 18, 60, 27, 47, 27); }); p.poly('#fff', 49, 20, 58, 18, 55, 25); p.poly('#fff', 48, 27, 57, 28, 53, 22); p.eye(46, 11, 4); } },
+  megalo: { name: '巨齿鲨', w: 76, h: 40, depth: 2, turns: 6, rod: 'dragon', lv: 3, ancient: true, draw(p, t) {
+    p.poly('#3f4a5a', 14, 20, 1, 4 + t * 2, 9, 20, 2, 36 - t * 2); p.poly('#3f4a5a', 30, 10, 34, 1, 45, 10); p.poly('#3f4a5a', 40, 28, 31, 39, 50, 29); p.oval(43, 20, 31, 12, '#66758a'); p.inside(43, 20, 31, 12, () => { p.oval(46, 33, 31, 11, '#f3f6fa'); p.poly('#7a1f35', 54, 22, 76, 17, 76, 27, 58, 28); });
+    for (let i = 0; i < 5; i++) { p.poly('#fff', 56 + i * 3.4, 22 - i * .7, 60 + i * 3.4, 21 - i * .7, 58 + i * 3.4, 25 - i * .5); if (i < 4) p.poly('#fff', 58 + i * 3.4, 29 - i * .6, 62 + i * 3.4, 28 - i * .6, 60 + i * 3.4, 25 - i * .3); } for (let x = 45; x < 53; x += 3) p.box(x, 16, 1, 7, '#3f4a5a'); p.poly('#c94b4b', 36, 13, 42, 11, 41, 13, 37, 15); p.eye(59, 13, 3); p.box(58, 11, 5, 1, INK); } },
+  mosa: { name: '沧龙', w: 76, h: 36, depth: 2, turns: 6, rod: 'dragon', lv: 3, ancient: true, draw(p, t) {
+    for (let x = 3; x < 26; x++) { const y = 19 + Math.sin(x / 6 + t * 1.4) * 4 * (1 - x / 26), r = 1.5 + x / 6; p.box(x, y - r, 1, r * 2, '#2e7d5b'); p.box(x, y + r - 1, 1, 2, '#d7e8a8'); } p.poly('#1b5e43', 10, 16 + t, 1, 6 + t * 3, 3, 20, 2, 27 - t, 9, 21);
+    p.oval(36, 18, 18, 9, '#2e7d5b'); p.inside(36, 18, 18, 9, () => p.oval(38, 28, 20, 7, '#d7e8a8')); for (let x = 20; x < 50; x += 5) p.poly('#1b5e43', x, 11, x + 2, 6 + Math.abs(x - 35) / 6, x + 5, 11); p.poly('#1b5e43', 42, 23, 34, 34 - t, 49, 26); p.poly('#1b5e43', 26, 24, 19, 32 - t, 31, 26);
+    p.oval(54, 15, 9, 7, '#2e7d5b'); p.poly('#2e7d5b', 54, 8, 74, 12, 75, 16, 54, 18); p.poly('#7a1f35', 54, 16, 74, 16, 71, 22, 56, 22); p.poly('#3c9670', 52, 20, 71, 23, 69, 27, 52, 24); for (let x = 59; x < 73; x += 4) { p.poly('#fff', x, 16, x + 3, 16, x + 1, 20); p.poly('#fff', x - 1, 23, x + 2, 23, x, 20); } p.eye(56, 9, 3); } },
   silver: { name: '银鱼', w: 18, h: 12, depth: 0, turns: 0, draw(p, t) {
     p.poly('#8fb3cf', 6, 6, 1, 2 + t, 1, 10 - t); p.oval(10, 6, 6, 3.6, '#cfe6f5'); p.box(6, 7, 9, 1, '#fff'); p.box(13, 5, 1, 1, INK); } },
 };

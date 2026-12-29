@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from backend import db
-from backend.diao_yu import FISH_KINDS, RARE_KINDS, RODS, UPGRADE_GEMS
+from backend.diao_yu import FISH_KINDS, RARE_KINDS, RODS, ROD_FISH, UPGRADE_GEMS
 
 
 def _modes() -> list[str]:
@@ -166,3 +166,30 @@ def test_backend_and_drawings_list_the_same_rods_and_rare_fish():
     assert sorted(rods) == sorted(RODS)
     art = (games / "art.js").read_text(encoding="utf-8")
     assert sorted(re.findall(r"^  (\w+): \{ name: '.*rare: true", art, re.M)) == sorted(RARE_KINDS)
+
+
+# ---------- 鱼竿引来的鱼 ----------
+
+@pytest.mark.parametrize("fish", ROD_FISH)
+def test_rod_fish_need_that_rod_at_that_level(client, fish):
+    rod, level = ROD_FISH[fish]
+    _money(coins=9999, gems=9999)
+    catch = lambda: client.post("/api/diao-yu/catch", json={"kind": fish})
+    other = "ice" if rod != "ice" else "fire"
+    client.post("/api/diao-yu/rods/buy", json={"kind": other})  # 别的鱼竿不算
+    assert (catch().status_code, catch().json()["detail"]) == (400, "need_better_rod")
+    client.post("/api/diao-yu/rods/buy", json={"kind": rod})
+    for step in range(2, level + 1):
+        assert catch().status_code == 400
+        client.post("/api/diao-yu/rods/upgrade", json={"kind": rod, "level": step})
+    assert client.get("/api/diao-yu/album").json() == {"caught": {}}
+    assert catch().json() == {"kind": fish, "count": 1, "is_new": True, "gems_earned": 3 if level == 1 else 5}
+
+
+def test_backend_and_drawings_agree_on_rod_fish():
+    art = (Path(__file__).parent.parent / "frontend/games/diao-yu/art.js").read_text(encoding="utf-8")
+    drawn = {k: (rod, int(lv)) for k, rod, lv in re.findall(r"^  (\w+): \{ name: '.*?rod: '(\w+)', lv: (\d)", art, re.M)}
+    assert drawn == ROD_FISH
+    ancient = re.findall(r"^  (\w+): \{ name: '.*ancient: true", art, re.M)
+    assert ancient and all(ROD_FISH[k][1] >= 2 for k in ancient)  # 远古的鱼只有升过级的鱼竿才钓得到
+    assert {rod for rod, level in ROD_FISH.values() if level == 1} == set(RODS) - {"wood"}  # 每根买来的鱼竿一级就有自己的鱼

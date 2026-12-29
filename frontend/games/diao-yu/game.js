@@ -22,6 +22,7 @@ const TENSE = 1.1, RELAX = .35; // 挣扎时每摇一圈线绷紧多少 (满 1 �
 const IDLE_ESCAPE = 5;       // 一直不摇,鱼游回原处后也会挣脱 (秒)
 const MAX_ESCAPE = 2;        // 同一条鱼最多挣脱几次,之后它就累了,一定拉得上来
 const RARE = .08;            // 答对以后,钩住的鱼变成稀有鱼的机会。钩住才现身,免得孩子为了它乱选答案
+const ROD_FISH = [.15, .2, .25]; // 装着 1、2、3 级鱼竿时,答对后引来这根鱼竿专门的鱼的机会 (哪些鱼写在 art.js 的 rod / lv)
 const STARS = [1, 5, 15], SILVER_STARS = [10, 50, 150]; // 图鉴里一种鱼钓到几条得一、二、三颗星
 const REST_MATH = 1.8, REST_EN = 3, REST_MISSED = 5, REST_MAX = 15; // 鱼上船后停几秒自动出下一题:算式、要读的题 (英语、应用题)、钓错过的题;英语还要等整句读完,最多等 REST_MAX
 const BONUS_SECONDS = 10, BONUS_FISH = 16;
@@ -175,7 +176,7 @@ function create(host) {
     if (++g.at >= g.queue.length) { finish(); return; }
     const q = g.q = { ...g.queue[g.at], misses: 0, helped: false, note: '', since: performance.now() };
     if (isEn(q) && !muted()) loadClip(q.id);
-    const kinds = [0, 1, 2].map(d => shuffle(Object.keys(FISH).filter(k => FISH[k].turns && !FISH[k].rare && FISH[k].depth === d))[0]);
+    const kinds = [0, 1, 2].map(d => shuffle(Object.keys(FISH).filter(k => FISH[k].turns && !FISH[k].rare && !FISH[k].rod && FISH[k].depth === d))[0]);
     shuffle([...q.choices]).forEach((text, lane) => { // 三条鱼住三层,从两边游进来
       const dir = Math.random() < .5 ? 1 : -1, f = { kind: kinds[lane], text, lane, dir, v: (26 + rand(16)) * (1 - lane * .12), ph: Math.random() * 6, rot: 0 };
       const w = lenOf(f); f.x = dir > 0 ? L.x0 - w * .6 : L.x1 + w * .6; f.y = laneY(f); f.enter = L.x0 + (L.x1 - L.x0) * (.25 + Math.random() * .5); g.fish.push(f);
@@ -199,12 +200,14 @@ function create(host) {
     if (off.signal.aborted || g.q !== q) return;
     if (r.correct) {
       g.combo = r.new_combo ?? g.combo + 1; q.coins = r.coins_earned || 0; q.done = f.text; const w = g.wrongs.get(q.id); if (w) w.answer = f.text;
-      const rare = Math.random() < RARE && shuffle(Object.keys(FISH).filter(k => FISH[k].rare && FISH[k].depth === FISH[f.kind].depth))[0]; if (rare) { f.kind = rare; SFX.rare(); splash(f.x, f.y, 24); }
+      const rare = Math.random() < RARE && shuffle(Object.keys(FISH).filter(k => FISH[k].rare && FISH[k].depth === FISH[f.kind].depth))[0], lured = Math.random() < ROD_FISH[rod.level - 1] && shuffle(Object.keys(FISH).filter(k => FISH[k].rod === rod.kind && FISH[k].lv <= rod.level))[0];
+      if (rare || lured) { f.kind = rare || lured; SFX.rare(); splash(f.x, f.y, 24); }
       window.Audio.combo(Math.min(8, g.combo)); reelIn(f); return;
     }
     g.combo = 0; q.misses++; q.helped = true; q.note = `不是 ${f.text}。${q.clue}`; g.wrongs.set(q.id, { q, times: (g.wrongs.get(q.id)?.times || 0) + 1 }); window.Audio.wrong(); letGo(f, true);
   }
-  function reelIn(f) { Object.assign(g, { full: g.len, got: 0, spin: 0, idle: 0, pull: 1, tug: 0, tense: 0 }); pop(f.x, f.y, f.loose ? '又钩住啦！' : FISH[f.kind].rare ? `哇！稀有的${FISH[f.kind].name}！` : '钩到啦！'); set('reel'); }
+  const wow = k => FISH[k].rare ? `哇！稀有的${FISH[k].name}！` : FISH[k].ancient ? `哇！远古的${FISH[k].name}！` : FISH[k].rod ? `${Rods.RODS[FISH[k].rod].name}引来了${FISH[k].name}！` : '钩到啦！';
+  function reelIn(f) { Object.assign(g, { full: g.len, got: 0, spin: 0, idle: 0, pull: 1, tug: 0, tense: 0 }); pop(f.x, f.y, f.loose ? '又钩住啦！' : wow(f.kind)); set('reel'); }
   function escape(f) { // 挣脱:鱼游回自己那一层,再钩一次就行。不扣东西,也不用再答题
     f.loose = (f.loose || 0) + 1; g.q.note = '它挣脱了！再钩住它，它挣扎的时候要松手'; SFX.snap(); splash(f.x, f.y, 18); pop(f.x, f.y, '挣脱了！'); try { navigator.vibrate?.(80); } catch {}
     for (const o of g.fish) if (o !== f) { o.flee = true; o.dir = o.x < L.rx ? -1 : 1; } // 别的鱼吓跑了,只剩它
@@ -245,8 +248,13 @@ function create(host) {
     let caught; SFX.page(); try { ({ caught } = await Api.getFishAlbum()); } catch (e) { console.error('getFishAlbum', e); }
     if (off.signal.aborted || (g.state !== 'menu' && g.state !== 'end')) return; const kinds = Object.keys(FISH), n = kinds.filter(k => caught?.[k]).length;
     $.found.textContent = !caught ? '连不上服务器，等一下再看' : n === kinds.length ? '🎉 全部集齐！' : `图鉴 ${n}/${kinds.length}`;
-    $.cards.replaceChildren(...(caught ? kinds : []).map(k => { const c = caught[k] || 0, s = stars(k, c); return el('div', { class: 'dy-card' + (c ? '' : ' dy-unseen') + (FISH[k].rare ? ' dy-rare' : '') }, [picture(k, 1.7), el('span', null, c ? FISH[k].name : '？？？'), el('small', null, c ? `${'⭐'.repeat(s)}${'☆'.repeat(3 - s)} ×${c}` : FISH[k].rare ? '稀有' : '还没钓到')]); }));
+    const group = k => FISH[k].ancient ? 3 : FISH[k].rod ? 2 : FISH[k].rare ? 1 : 0;
+    $.cards.replaceChildren(...(caught ? ['海里的鱼', '稀有的鱼', '鱼竿引来的鱼', '远古的鱼'] : []).flatMap((title, i) => { const of = kinds.filter(k => group(k) === i); return [el('h2', { class: 'dy-shelf' }, `${title} ${of.filter(k => caught[k]).length}/${of.length}`), ...of.map(k => card(k, caught[k] || 0))]; }));
     $.book.hidden = false; $.book.scrollTop = 0; $.shut.focus();
+  }
+  function card(k, c) { // 图鉴里的一格。没钓到的是黑影,要用鱼竿的写明哪根、几级
+    const F = FISH[k], s = stars(k, c), hint = F.rod ? [Rods.RODS[F.rod].name, el('i', null, '⭐'.repeat(F.lv))] : F.rare ? '稀有' : '还没钓到';
+    return el('div', { class: 'dy-card' + (c ? '' : ' dy-unseen') + (F.rare ? ' dy-rare' : F.ancient ? ' dy-ancient' : '') }, [picture(k, 1.7), el('span', null, c ? F.name : '？？？'), el('small', null, c ? `${'⭐'.repeat(s)}${'☆'.repeat(3 - s)} ×${c}` : hint)]);
   }
   function shutBook() { $.book.hidden = true; root.querySelector('.tf-cover:not([hidden]) [data-book]')?.focus(); }
   function picture(kind, k) { const c = document.createElement('canvas'), s = sprite(kind)[0]; c.width = s.width; c.height = s.height; c.getContext('2d').drawImage(s, 0, 0); c.style.width = s.width * k + 'px'; return c; }

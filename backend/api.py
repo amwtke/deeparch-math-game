@@ -539,6 +539,10 @@ def catch_fish(payload: FishCatch) -> FishCatchResult:
     """鱼拉上船后记进图鉴。只是收集,不算答题,也不发金币;给宝石,在鱼竿商城里用。"""
     if payload.kind not in diao_yu.FISH_KINDS:
         raise HTTPException(404, "unknown_fish")
+    if payload.kind in diao_yu.ROD_FISH:
+        rod, level = diao_yu.ROD_FISH[payload.kind]
+        if db.get_rod_shop()["levels"].get(rod, 0) < level:
+            raise HTTPException(400, "need_better_rod")
     count = db.add_fish(payload.kind, payload.count)
     return FishCatchResult(kind=payload.kind, count=count, is_new=count == payload.count,
                            gems_earned=diao_yu.gems_for(payload.kind, payload.count))

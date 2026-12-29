@@ -13,7 +13,7 @@ function create(root, { on, calm, sfx, onChange, onClose }) {
     <div class="dy-shop-body"><div class="dy-show"><canvas data-s="view"></canvas><div class="dy-show-text"><b data-s="name"></b><span data-s="speed"></span></div>
       <div class="dy-levels" data-s="levels"></div><button class="tf-btn dy-deal" data-s="deal"></button><div class="dy-hint" data-s="hint" role="status"></div></div><div class="dy-rods" data-s="rods"></div></div>`;
   box.querySelectorAll('[data-s]').forEach(e => { $[e.dataset.s] = e; }); root.append(box);
-  const c = $.view.getContext('2d'), show = fx(calm); let shop = null, kind = 'wood', level = 1, busy = false, raf = 0, last = 0, t = 0, W = 0, H = 0, bg = null, did = 0;
+  const c = $.view.getContext('2d'), show = fx(calm); let shop = null, caught = {}, kind = 'wood', level = 1, busy = false, raf = 0, last = 0, t = 0, W = 0, H = 0, bg = null, did = 0;
 
   const owned = k => shop.levels[k] || 0, top = k => (k === 'wood' ? 1 : Object.keys(shop.upgrade_gems).length + 1);
   function look(k, lv) { kind = k; level = lv; t = 0; did = 0; show.clear(); $.hint.textContent = ''; paint(); }
@@ -21,7 +21,7 @@ function create(root, { on, calm, sfx, onChange, onClose }) {
     $.money.replaceChildren(el('span', { 'aria-label': `金币 ${shop.coins}` }, `💰${shop.coins}`), el('span', { 'aria-label': `宝石 ${shop.gems}` }, `💎${shop.gems}`));
     const R = RODS[kind], have = owned(kind), n = top(kind), fast = Math.round((shop.rods[kind].speed + (level - 1) * shop.level_speed - 1) * 100);
     $.name.textContent = R.name; $.speed.textContent = fast ? `收线快 ${fast}%` : '';
-    $.levels.replaceChildren(...(n === 1 ? [el('div', { class: 'dy-say' }, R.say[0])] : R.say.map((text, i) => { const b = el('button', { class: 'dy-level' + (i + 1 === level ? ' dy-now' : '') + (i < have ? ' dy-have' : ''), 'aria-pressed': String(i + 1 === level) }, [el('i', null, '⭐'.repeat(i + 1)), el('span', null, text)]); b.addEventListener('click', () => { sfx.page(); look(kind, i + 1); }); return b; })));
+    $.levels.replaceChildren(...(n === 1 ? [el('div', { class: 'dy-say' }, R.say[0])] : R.say.map((text, i) => { const b = el('button', { class: 'dy-level' + (i + 1 === level ? ' dy-now' : '') + (i < have ? ' dy-have' : ''), 'aria-pressed': String(i + 1 === level) }, [el('i', null, '⭐'.repeat(i + 1)), el('span', null, text), ...luring(i + 1)]); b.addEventListener('click', () => { sfx.page(); look(kind, i + 1); }); return b; })));
     const next = have + 1, d = !have ? { act: 'buy', word: '买下来', pay: shop.rods[kind].pay, price: shop.rods[kind].price } : have < n && level > have ? { act: 'upgrade', word: `升到 ${next} 级`, pay: 'gems', price: shop.upgrade_gems[next] } : shop.equipped !== kind ? { act: 'equip', word: '用这根' } : have < n ? { act: 'upgrade', word: `升到 ${next} 级`, pay: 'gems', price: shop.upgrade_gems[next] } : null;
     const lack = d?.pay ? d.price - shop[d.pay] : 0; $.deal.disabled = !d || lack > 0 || busy; $.deal.dataset.act = d?.act || ''; $.deal.className = 'tf-btn dy-deal ' + (d?.act === 'equip' ? 'tf-green' : 'tf-gold');
     $.deal.textContent = !d ? '正在用' : lack > 0 ? `${d.word} ${MONEY[d.pay]}${d.price}，还差 ${lack}` : d.word + (d.pay ? ` ${MONEY[d.pay]}${d.price}` : '');
@@ -30,6 +30,8 @@ function create(root, { on, calm, sfx, onChange, onClose }) {
     $.rods.replaceChildren(...Object.keys(shop.rods).filter(k => RODS[k]).map(k => { const h = owned(k), p = shop.rods[k], b = el('button', { class: 'dy-rod' + (k === kind ? ' dy-now' : '') + (h ? ' dy-have' : ''), 'aria-pressed': String(k === kind) }, [pic(k), el('b', null, RODS[k].name), el('small', null, h ? (top(k) === 1 ? '送给你的' : '⭐'.repeat(h) + '☆'.repeat(top(k) - h)) : `${MONEY[p.pay]}${p.price}`)]);
       b.style.setProperty('--rod', RODS[k].c); b.style.setProperty('--rod-hi', RODS[k].hi); if (k === shop.equipped) b.append(el('em', null, '在用')); b.addEventListener('click', () => { sfx.page(); look(k, h || 1); }); return b; }));
   }
+  // 这一级才钓得到的鱼,没钓到过的是黑影
+  const luring = lv => Object.keys(FISH).filter(k => FISH[k].rod === kind && FISH[k].lv === lv).map(k => { const s = sprite(k)[0], e = document.createElement('canvas'), z = Math.min(1, 34 / s.height, 60 / s.width); e.width = s.width; e.height = s.height; e.style.width = s.width * z + 'px'; e.className = 'dy-lure' + (caught[k] ? '' : ' dy-dark'); e.setAttribute('role', 'img'); e.setAttribute('aria-label', caught[k] ? FISH[k].name : '还没钓到的鱼'); e.getContext('2d').drawImage(s, 0, 0); return e; });
   function pic(k) { const s = icon(k), e = document.createElement('canvas'); e.width = s.width; e.height = s.height; e.getContext('2d').drawImage(s, 0, 0); return e; }
 
   on($.deal, 'click', async () => {
@@ -37,7 +39,7 @@ function create(root, { on, calm, sfx, onChange, onClose }) {
     try { r = await (act === 'buy' ? Api.buyRod(kind) : act === 'upgrade' ? Api.upgradeRod(kind, owned(kind) + 1) : Api.equipRod(kind)); } catch (e) { console.error('鱼竿商城', act, e); }
     busy = false; if (!r) { $.hint.textContent = '没成功，再点一次试试'; try { shop = await Api.getRodShop(); } catch {} if (!box.hidden) paint(); return; }
     shop = r; onChange(shop); if (box.hidden) return; look(kind, owned(kind)); if (act === 'equip') { sfx.page(); return; }
-    sfx.levelUp(); $.hint.textContent = act === 'buy' ? `${RODS[kind].name}是你的啦！` : `${RODS[kind].name}升到 ${owned(kind)} 级啦！`; box.classList.remove('dy-yay'); void box.offsetWidth; box.classList.add('dy-yay'); paint();
+    sfx.levelUp(); $.hint.textContent = act === 'buy' ? `${RODS[kind].name}是你的啦！` : `${RODS[kind].name}升到 ${owned(kind)} 级啦！` + (luring(owned(kind)).length ? '能钓到新的鱼了！' : ''); box.classList.remove('dy-yay'); void box.offsetWidth; box.classList.add('dy-yay'); paint();
   });
   on($.shut, 'click', close);
 
@@ -57,7 +59,7 @@ function create(root, { on, calm, sfx, onChange, onClose }) {
   }
 
   async function open() {
-    sfx.page(); let r; try { r = await Api.getRodShop(); } catch (e) { console.error('getRodShop', e); return false; }
+    sfx.page(); let r; try { [r, { caught }] = await Promise.all([Api.getRodShop(), Api.getFishAlbum()]); } catch (e) { console.error('getRodShop', e); return false; }
     shop = r; onChange(shop); box.hidden = false; box.scrollTop = 0; look(shop.equipped, owned(shop.equipped)); cancelAnimationFrame(raf); raf = requestAnimationFrame(frame); $.shut.focus(); return true;
   }
   function close() { if (box.hidden) return; box.hidden = true; cancelAnimationFrame(raf); show.clear(); onClose(); }
