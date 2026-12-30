@@ -41,6 +41,7 @@
 .dy-book-top b{font-weight:400;font-size:26px}
 .dy-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(142px,1fr));gap:12px;max-width:860px;margin:0 auto}
 .dy-card{display:grid;grid-template-rows:76px auto auto;justify-items:center;align-items:center;gap:4px;padding:10px 6px;background:#fff8e1;border:4px solid;border-color:#fff #c9a86e #c9a86e #fff;box-shadow:0 0 0 3px var(--ink);font-size:20px;text-align:center}
+.dy-card{font-family:inherit;color:inherit;border-radius:0;cursor:pointer;touch-action:manipulation}.dy-card:active{transform:translateY(2px)}.dy-card:focus-visible{outline:4px solid var(--gold);outline-offset:3px}
 .dy-card canvas{image-rendering:pixelated;max-width:100%}
 .dy-card small{font-size:15px;white-space:nowrap}
 .dy-rare{background:#fff0b3;border-color:var(--gold-hi) var(--gold-lo) var(--gold-lo) var(--gold-hi)}
@@ -79,3 +80,30 @@
 /* 去绝对值:竖线、括号要看得清,答案不折行 */
 .dy-math .tf-line,.dy-math .tf-sub,.dy-formula{font-family:Verdana,Roboto,"DejaVu Sans","ZCOOL KuaiLe","PingFang SC",sans-serif}.dy-math .tf-sub{font-size:15px}.dy-math .tf-gap{white-space:nowrap}
 .dy-part{display:inline-block;white-space:nowrap;margin-right:.3em}
+
+/* 图鉴里的一页:像老的自然图志。纸是素的,颜色都留给左边的水 */
+.dy-plate{--rule:#d8c9a3;--soft:#7b6a48;position:absolute;inset:0;z-index:5;display:grid;overflow-y:auto;padding:14px;background:#06213fcc}
+.dy-page{margin:auto;width:min(920px,100%);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);background:#fbf5e4;border:4px solid;border-color:#fff #d3c194 #d3c194 #fff;box-shadow:0 0 0 3px var(--ink),0 14px 0 3px #0004}
+.dy-look{display:grid;grid-template-rows:minmax(230px,1fr) auto;border-right:2px solid var(--rule)}
+.dy-water{position:relative;min-height:0}.dy-water canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
+.dy-zone{position:absolute;left:14px;top:12px;color:#fff;font-size:17px;letter-spacing:.12em;text-shadow:0 2px 0 #0006}
+.dy-scale{display:block;width:100%;height:150px;border-top:2px solid var(--rule)}
+.dy-text{display:grid;align-content:start;gap:16px;padding:22px 26px 18px;text-align:left}
+.dy-head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px}
+.dy-head h2{margin:0;font-weight:400;font-size:38px;line-height:1.1}
+.dy-kin{padding:2px 9px;font-size:15px;color:#fff;background:#b5542d}
+.dy-head p{flex-basis:100%;margin:0;display:flex;flex-wrap:wrap;gap:2px 12px;font-size:17px;color:var(--soft)}
+.dy-head i{font-family:Georgia,"Times New Roman",serif;font-size:17px}
+.dy-plate dl,.dy-plate dd{margin:0}
+.dy-plate dt{font-size:15px;color:var(--soft)}
+.dy-nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-block:2px solid var(--rule)}
+.dy-nums>div{padding:10px 8px 10px 12px;border-left:2px solid var(--rule)}.dy-nums>div:first-child{border-left:0;padding-left:0}
+.dy-nums dd{font-size:21px;line-height:1.25}.dy-nums small{display:block;margin-top:2px;font-size:15px;color:var(--soft)}
+.dy-rows{display:grid;gap:10px}.dy-rows>div{display:grid;grid-template-columns:3em minmax(0,1fr);gap:10px;align-items:baseline}.dy-rows dd{font-size:19px;line-height:1.45}
+.dy-fun{margin:0;padding-left:14px;border-left:5px solid var(--gold);font-size:19px;line-height:1.5}
+.dy-fun::before{content:"你知道吗";display:block;font-size:15px;color:var(--soft)}
+.dy-foot{grid-column:1/-1;display:flex;align-items:center;gap:14px;padding:12px 16px;border-top:2px solid var(--rule);font-size:17px}.dy-foot span{min-width:9.5em;text-align:center}.dy-foot .tf-red{margin-left:auto}
+.dy-secret .dy-look{grid-template-rows:minmax(300px,1fr)}
+@media(max-width:700px) and (orientation:portrait){.dy-page{grid-template-columns:minmax(0,1fr)}.dy-look{grid-template-rows:180px auto;border-right:0;border-bottom:2px solid var(--rule)}.dy-secret .dy-look{grid-template-rows:240px}.dy-scale{height:112px}.dy-text{gap:12px;padding:14px 16px}.dy-head h2{font-size:30px}.dy-nums dd{font-size:18px}.dy-rows dd,.dy-fun{font-size:17px}.dy-foot{position:sticky;bottom:-14px;background:#fbf5e4;padding:10px;gap:8px}.dy-foot span{min-width:0;font-size:15px}.dy-foot .tf-btn{padding:6px 12px}}
+@media(max-height:480px){.dy-plate{padding:8px}.dy-look{grid-template-rows:minmax(130px,1fr) auto}.dy-scale{height:96px}.dy-text{gap:9px;padding:12px 16px}.dy-head h2{font-size:27px}.dy-nums>div{padding-block:5px}.dy-nums dd{font-size:17px}.dy-rows{gap:4px}.dy-rows dd,.dy-fun{font-size:16px;line-height:1.35}.dy-foot{position:sticky;bottom:-8px;background:#fbf5e4;padding:7px 12px}.dy-secret .dy-look{grid-template-rows:minmax(190px,1fr)}}
+@media(min-width:701px) and (min-height:481px){.dy-page{min-height:528px}} /* 翻页时高度不变,按钮不跳 */

@@ -1,10 +1,10 @@
-"""海底钓鱼 (diao-yu) 的"去绝对值"题 (七年级上)。
+""""去绝对值"题 (七年级上),海底钓鱼 (diao-yu) 和蛋糕保卫战 (ta-fang) 共用。
 
 关键不是算答案,是先判断绝对值里面是正还是负: 正的照抄,负的整体加负号。
 四关 (SETS),一关只加一个难点:
   abs1 正还是负:   b < a < 0,a - b 是正数、负数,还是不能确定
-  abs2 去掉绝对值: 同一道题连着钓三条 (chain / step): 判正负 → |a - b| 是 (a - b) 还是 -(a - b) → 代回 c - |a - b| 展开
-  abs3 解方程:     |x - 1| = 3,鱼停在数轴上,两个解都要钓到 (need)
+  abs2 去掉绝对值: 同一道题连着做三步 (chain / step): 判正负 → |a - b| 是 (a - b) 还是 -(a - b) → 代回 c - |a - b| 展开
+  abs3 解方程:     |x - 1| = 3,两个解都要找到 (need)
   abs4 有几个解:   右边是正数、0、负数时各有几个解,再到两层绝对值
 
 判分走 POST /api/diao-yu/abs。tests/test_jue_dui_zhi_api.py 会把数代进去,另外验算每一道题。
@@ -65,7 +65,7 @@ _OTHERS = [
 
 
 def _signs() -> Iterator[dict[str, Any]]:
-    ask = "正还是负？钓对的那条鱼！"
+    ask = "正还是负？选对的那个！"
     for n, (level, cond, p, q) in enumerate(_DIFFS, 1):
         marks = _marks(cond)
         up = marks.index(p) > marks.index(q)
@@ -141,7 +141,7 @@ def _equation(kind: str, key: str, level: int, left: str, center: int, dist: int
     where = f"|{inside}| 就是 x 离 {center} 有多远。从 {center} 出发，往左、往右各走 {dist} 格"
     split = f"{inside} = {dist} 或 {inside} = -{dist}" if center else f"离 0 有 {dist} 格的数，左边一个，右边一个"
     return _item("abs3", kind, key, level, f"{left} = {dist}，x = {{}}", [str(low), str(high)],
-                 [str(v) for v in sorted([low, high, *wrong[:2]])], "把方程的解都钓上来，一个也别漏！",
+                 [str(v) for v in sorted([low, high, *wrong[:2]])], "把方程的解都找出来，一个也别漏！",
                  why + where, why + split, center=center, dist=dist, axis=level < 3)
 
 
@@ -210,5 +210,5 @@ BY_ID = {i["id"]: i for i in ITEMS}
 
 
 def is_correct(item_id: str, user_answer: str) -> bool:
-    """解方程一次钓一个解,是其中一个就算对;漏没漏由 need 管 (钓够了才出下一题)。"""
+    """解方程一次交一个解,是其中一个就算对;漏没漏由 need 管 (找够了才算做完)。"""
     return user_answer.strip() in BY_ID[item_id]["answers"]
