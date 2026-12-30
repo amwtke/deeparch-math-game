@@ -49,7 +49,7 @@ function create(root, { on, calm, page, stars, rodName }) {
     $.fun.hidden = !n; $.fun.textContent = n ? D.fun : ''; $.count.textContent = n ? `${'⭐'.repeat(stars(kind, n))}${'☆'.repeat(3 - stars(kind, n))} 钓到 ${n} 条` : '还没钓到'; $.scale.hidden = !n;
     if (n) scale(); t = 0; swim();
   }
-  function frame(now) { raf = requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; t += dt; swim(); }
+  function frame(now) { raf = requestAnimationFrame(frame); const dt = Math.max(0, Math.min(.05, (now - last) / 1000 || 0)); /* 第一帧的 now 可能比打开时早 */ last = now; t += dt; swim(); }
   const go = d => { page(); kind = order[(order.indexOf(kind) + d + order.length) % order.length]; box.scrollTop = 0; paint(); };
   function close() { if (box.hidden) return; box.hidden = true; cancelAnimationFrame(raf); from?.(kind); }
   on($.prev, 'click', () => go(-1)); on($.next, 'click', () => go(1)); on($.shut, 'click', close); on(box, 'click', e => { if (e.target === box) close(); });
