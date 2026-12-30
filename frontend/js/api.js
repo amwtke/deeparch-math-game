@@ -39,6 +39,9 @@ const Api = {
   getChengChuBank: () => apiGet('/api/ta-fang/cheng-chu'),
   submitChengChuAnswer: (payload) => apiPost('/api/ta-fang/cheng-chu', payload),
 
+  // 海底钓鱼 (diao-yu) 的去绝对值题
+  getAbsBank: () => apiGet('/api/diao-yu/abs'),
+  submitAbsAnswer: (payload) => apiPost('/api/diao-yu/abs', payload),
   // 海底钓鱼 (diao-yu) 的图鉴
   getFishAlbum: () => apiGet('/api/diao-yu/album'),
   catchFish: (kind, count = 1) => apiPost('/api/diao-yu/catch', { kind, count }),

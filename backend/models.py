@@ -415,6 +415,39 @@ class ChengChuResult(BaseModel):
 
 # ============== 海底钓鱼 (diao-yu) ==============
 
+class AbsItem(BaseModel):
+    """一道去绝对值的题 (backend/jue_dui_zhi.py)。答案不发给前端。"""
+    id: str
+    kind: str
+    sets: list[str]         # 第几关: abs1 – abs4
+    level: int
+    sentence: str           # "{}" 是空格
+    choices: list[str]
+    need: int               # 要钓上来几条才算做完 (解方程是 2)
+    ask: str
+    clue: str
+    why: str
+    focus: bool
+    chain: str              # 同一个 chain 的题连着出
+    step: int               # chain 里的第几步,从 1 开始;0 是单独的题
+    marks: list[str]        # "帮帮我"时画在数轴上的字母,从左到右
+    center: int | None      # 解方程:船停在数轴上的几
+    dist: int               # 离船几格
+    axis: bool              # 一开始就画出数轴;不画的要点"帮帮我"
+
+
+class AbsBank(BaseModel):
+    items: list[AbsItem]
+
+
+class AbsSubmit(BaseModel):
+    item_id: str = Field(..., max_length=32)
+    user_answer: str = Field(..., max_length=32)
+    elapsed_ms: int = Field(..., ge=0)
+    used_hint: bool = False
+    current_combo: int = Field(..., ge=0)
+
+
 class FishCatch(BaseModel):
     kind: str = Field(..., max_length=16)
     count: int = Field(1, ge=1, le=50)  # 鱼群里一次能捞好多条

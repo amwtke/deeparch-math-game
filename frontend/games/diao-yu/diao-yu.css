@@ -76,3 +76,6 @@
 .dy-yay .dy-show{animation:dy-yay .5s}@keyframes dy-yay{40%{transform:scale(1.04)}}
 @media(max-width:760px) and (orientation:portrait){.dy-shop-body{grid-template-columns:minmax(0,1fr)}.dy-show>canvas{height:min(30vh,240px)}.dy-rods{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}.dy-money{gap:8px;font-size:18px}.dy-shop .dy-book-top b{font-size:21px}}
 @media(prefers-reduced-motion:reduce){.dy-yay .dy-show{animation:none}}
+/* 去绝对值:竖线、括号要看得清,答案不折行 */
+.dy-math .tf-line,.dy-math .tf-sub,.dy-formula{font-family:Verdana,Roboto,"DejaVu Sans","ZCOOL KuaiLe","PingFang SC",sans-serif}.dy-math .tf-sub{font-size:15px}.dy-math .tf-gap{white-space:nowrap}
+.dy-part{display:inline-block;white-space:nowrap;margin-right:.3em}

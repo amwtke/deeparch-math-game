@@ -6,9 +6,10 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException
 
-from . import cheng_chu, db, diao_yu, grammar, reading, ta_fang
+from . import cheng_chu, db, diao_yu, grammar, jue_dui_zhi, reading, ta_fang
 from .cosmetics import COSMETICS
 from .models import (
+    AbsBank, AbsSubmit,
     AnswerResult, AnswerSubmit, PlayerState, StatsResponse,
     DecomposeAnswerSubmit, DecomposeAnswerResult,
     ChengChuBank, ChengChuResult, ChengChuSubmit,
@@ -519,8 +520,30 @@ def submit_cheng_chu_answer(payload: ChengChuSubmit) -> ChengChuResult:
     if item is None:
         raise HTTPException(404, "unknown_item")
     correct = cheng_chu.is_correct(payload.item_id, payload.user_answer)
-    db.log_cheng_chu_answer(
-        item_id=payload.item_id, kind=item["kind"], user_answer=payload.user_answer.strip(),
+    db.log_item_answer(
+        "cheng_chu_answers", item_id=payload.item_id, kind=item["kind"], user_answer=payload.user_answer.strip(),
+        correct=correct, elapsed_ms=payload.elapsed_ms, used_hint=payload.used_hint,
+    )
+    return ChengChuResult(**_score_math(
+        correct, payload.current_combo, payload.elapsed_ms, payload.used_hint))
+
+
+# ============== 海底钓鱼 (diao-yu) 的去绝对值 ==============
+
+@router.get("/diao-yu/abs", response_model=AbsBank)
+def get_abs_bank() -> AbsBank:
+    return AbsBank(items=jue_dui_zhi.ITEMS)
+
+
+@router.post("/diao-yu/abs", response_model=ChengChuResult)
+def submit_abs_answer(payload: AbsSubmit) -> ChengChuResult:
+    """一条鱼背的答案。解方程有两个解,一条一条交,是其中一个就算对。发金币、算连击和加法一样。"""
+    item = jue_dui_zhi.BY_ID.get(payload.item_id)
+    if item is None:
+        raise HTTPException(404, "unknown_item")
+    correct = jue_dui_zhi.is_correct(payload.item_id, payload.user_answer)
+    db.log_item_answer(
+        "jue_dui_zhi_answers", item_id=payload.item_id, kind=item["kind"], user_answer=payload.user_answer.strip(),
         correct=correct, elapsed_ms=payload.elapsed_ms, used_hint=payload.used_hint,
     )
     return ChengChuResult(**_score_math(
