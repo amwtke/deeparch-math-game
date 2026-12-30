@@ -140,6 +140,7 @@ function create(host) {
   const loadRod = () => Api.getRodShop().then(r => { if (!off.signal.aborted) useRod(r); }).catch(e => console.error('getRodShop', e));
   const scene = (rock = 0) => { const f = g.hooked; return { rod: rod.kind, lv: rod.level, S, t: g.time, state: g.state, top: [L.rx, L.ry + rock], hook: tip(), fish: f && (g.state === 'reel' || g.state === 'bite') ? { x: f.x, y: f.y, r: lenOf(f) * .55 } : null, W, H, sea: L.sea, red: g.state === 'reel' ? g.tense : 0, shake: g.state === 'reel' ? Math.sin(g.time * 40) * (g.tug ? 3 : 1) : 0 }; };
   const shop = window.DiaoYuRodShop.create(root, { on, calm, sfx: { page: () => SFX.page(), levelUp: () => window.Audio.levelUp() }, onChange: useRod, onClose: () => root.querySelector('.tf-cover:not([hidden]) [data-shop]')?.focus() });
+  const plate = window.DiaoYuPlate.create(root, { on, calm, page: () => SFX.page(), stars: (k, n) => stars(k, n), rodName: k => Rods.RODS[k].name }); // 图鉴里点一种鱼,看它的资料
   async function openShop() { window.Audio.unlock(); if (!await shop.open() && !off.signal.aborted) pop(W / 2, H * .5, '连不上服务器，等一下再试'); }
 
   /* ---------- 题目 ---------- */
@@ -277,14 +278,15 @@ function create(host) {
     if (off.signal.aborted || (g.state !== 'menu' && g.state !== 'end')) return; const kinds = Object.keys(FISH), n = kinds.filter(k => caught?.[k]).length;
     $.found.textContent = !caught ? '连不上服务器，等一下再看' : n === kinds.length ? '🎉 全部集齐！' : `图鉴 ${n}/${kinds.length}`;
     const group = k => FISH[k].ancient ? 3 : FISH[k].rod ? 2 : FISH[k].rare ? 1 : 0;
-    $.cards.replaceChildren(...(caught ? ['海里的鱼', '稀有的鱼', '鱼竿引来的鱼', '远古的鱼'] : []).flatMap((title, i) => { const of = kinds.filter(k => group(k) === i); return [el('h2', { class: 'dy-shelf' }, `${title} ${of.filter(k => caught[k]).length}/${of.length}`), ...of.map(k => card(k, caught[k] || 0))]; }));
+    const order = [0, 1, 2, 3].flatMap(i => kinds.filter(k => group(k) === i)), show = k => plate.open(k, { order, caught, from: now => $.cards.querySelector(`[data-kind=${now}]`)?.focus() });
+    $.cards.replaceChildren(...(caught ? ['海里的鱼', '稀有的鱼', '鱼竿引来的鱼', '远古的鱼'] : []).flatMap((title, i) => { const of = kinds.filter(k => group(k) === i); return [el('h2', { class: 'dy-shelf' }, `${title} ${of.filter(k => caught[k]).length}/${of.length}`), ...of.map(k => card(k, caught[k] || 0, show))]; }));
     $.book.hidden = false; $.book.scrollTop = 0; $.shut.focus();
   }
-  function card(k, c) { // 图鉴里的一格。没钓到的是黑影,要用鱼竿的写明哪根、几级
+  function card(k, c, show) { // 图鉴里的一格,点了看资料。没钓到的是黑影,要用鱼竿的写明哪根、几级
     const F = FISH[k], s = stars(k, c), hint = F.rod ? [Rods.RODS[F.rod].name, el('i', null, '⭐'.repeat(F.lv))] : F.rare ? '稀有' : '还没钓到';
-    return el('div', { class: 'dy-card' + (c ? '' : ' dy-unseen') + (F.rare ? ' dy-rare' : F.ancient ? ' dy-ancient' : '') }, [picture(k, 1.7), el('span', null, c ? F.name : '？？？'), el('small', null, c ? `${'⭐'.repeat(s)}${'☆'.repeat(3 - s)} ×${c}` : hint)]);
+    return el('button', { type: 'button', 'data-kind': k, onclick: () => show(k), class: 'dy-card' + (c ? '' : ' dy-unseen') + (F.rare ? ' dy-rare' : F.ancient ? ' dy-ancient' : '') }, [picture(k, 1.7), el('span', null, c ? F.name : '？？？'), el('small', null, c ? `${'⭐'.repeat(s)}${'☆'.repeat(3 - s)} ×${c}` : hint)]);
   }
-  function shutBook() { $.book.hidden = true; root.querySelector('.tf-cover:not([hidden]) [data-book]')?.focus(); }
+  function shutBook() { plate.close(); $.book.hidden = true; root.querySelector('.tf-cover:not([hidden]) [data-book]')?.focus(); }
   function picture(kind, k) { const c = document.createElement('canvas'), s = sprite(kind)[0]; c.width = s.width; c.height = s.height; c.getContext('2d').drawImage(s, 0, 0); c.style.width = s.width * k + 'px'; return c; }
 
   /* ---------- 四颗珍珠:鱼群来了,点到就捞上来 ---------- */
@@ -435,7 +437,7 @@ function create(host) {
   const nudge = () => { turnWheel(.8); crank(.8 / 6.2832); };
   on($.crank, 'click', e => { if (e.detail === 0) g.state === 'reel' ? nudge() : go(); }); // 键盘按空格、回车
   on($.crank, 'wheel', e => { e.preventDefault(); if (g.state === 'reel') { const d = clamp(e.deltaY / 200, -.6, .6); turnWheel(d); crank(Math.abs(d) / 6.2832); } }, { passive: false });
-  on(window, 'keydown', e => { if (e.key === 'Escape' && shop.isOpen) shop.close(); else if (e.key === 'Escape' && !$.book.hidden) shutBook(); else if (g.state === 'reel' && e.key.startsWith('Arrow')) { e.preventDefault(); nudge(); } else if (e.key === ' ' && document.activeElement?.tagName !== 'BUTTON' && !e.repeat) { e.preventDefault(); go(); } });
+  on(window, 'keydown', e => { if (e.key === 'Escape' && shop.isOpen) shop.close(); else if (e.key === 'Escape' && plate.isOpen) plate.close(); else if (e.key === 'Escape' && !$.book.hidden) shutBook(); else if (g.state === 'reel' && e.key.startsWith('Arrow')) { e.preventDefault(); nudge(); } else if (e.key === ' ' && document.activeElement?.tagName !== 'BUTTON' && !e.repeat) { e.preventDefault(); go(); } });
   const at = e => { const r = root.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   let px = 0, py = 0; // 上次认鱼时手指在哪。手指只抖了一点就不重新认,免得鱼游开了换成别的鱼
   const point = (e, first) => { const [x, y] = at(e); if (!first && g.pick && Math.hypot(x - px, y - py) < 12) return; px = x; py = y; g.pick = touched(x, y); const f = g.pick; g.a = clamp(f ? angleTo(f.x, f.y) : angleTo(x, Math.max(y, L.ry + 20)), -AIM_MAX, AIM_MAX); };
@@ -455,8 +457,8 @@ function create(host) {
 
   root.style.setProperty('--pearl', `url(${PEARL().toDataURL()})`);
   const ro = new ResizeObserver(() => { fit(); if (g.state === 'aim' || g.state === 'done') g.len = L.rest; draw(); }); fit(); menu(); ro.observe(root);
-  let raf = 0, last = 0; const inst = { g, L, rod, shop, fx, useRod, scene, $, step, draw, start, next, cast, crank, go, net, bonus, tip, angleTo, aimed, set, pop, hold: false, get bank() { return bank; },
-    stop() { cancelAnimationFrame(raf); shop.stop(); keepSilver(); off.abort(); ro.disconnect(); hush(); root.remove(); } };
+  let raf = 0, last = 0; const inst = { g, L, rod, shop, plate, fx, useRod, scene, $, step, draw, start, next, cast, crank, go, net, bonus, tip, angleTo, aimed, set, pop, hold: false, get bank() { return bank; },
+    stop() { cancelAnimationFrame(raf); shop.stop(); plate.stop(); keepSilver(); off.abort(); ro.disconnect(); hush(); root.remove(); } };
   function frame(now) { raf = requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; if (inst.hold) return; step(dt); draw(); }
   raf = requestAnimationFrame(frame); return inst;
 }

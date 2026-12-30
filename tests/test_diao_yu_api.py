@@ -82,6 +82,17 @@ def test_backend_and_drawings_list_the_same_fish():
     assert sorted(drawn) == sorted(FISH_KINDS)
 
 
+def test_every_fish_has_facts():
+    """图鉴里点开的资料:每种鱼都有,该写的都写了,句子不能太长 (给 7 岁孩子看)。"""
+    text = (Path(__file__).parent.parent / "frontend/games/diao-yu/facts.js").read_text(encoding="utf-8")
+    facts = {k: dict(re.findall(r"(\w+): (?:'([^']*)'|[\d.]+|true)", body)) for k, body in re.findall(r"^  (\w+): \{ (.+) \},$", text, re.M)}
+    assert sorted(facts) == sorted(FISH_KINDS)
+    for kind, f in facts.items():
+        assert all(f.get(k) for k in ("real", "size", "weight", "eat", "habit", "fun")), kind
+        assert "len" in f and bool(f.get("home")) != bool(f.get("when")), kind
+        assert max(len(f["habit"]), len(f["fun"])) <= 40, kind
+
+
 # ---------- 宝石和鱼竿商城 ----------
 
 def _money(coins: int = 0, gems: int = 0) -> None:
