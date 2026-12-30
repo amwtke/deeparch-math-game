@@ -169,7 +169,7 @@ function create(host) {
       clue: small ? `先从 ${few} 里拿 ${lack} 个，和 ${big} 凑成 10` : `先算个位 ${a1} + ${b1}，满 10 就进 1`,
       why: small ? `${big} 加 ${lack} 凑成 10，再加 ${few - lack}，是 ${sum}` : `个位 ${a1} + ${b1} = ${a1 + b1}，进 1；十位再加上这个 1，是 ${sum}` };
   }
-  const whole = (q, text) => (q.it ? q.line.replace(/ *\([^)]*\)|\[\[|\]\]/g, '') : q.line).replace('{}', text); // 填好答案的整句
+  const whole = (q, text) => (isEn(q) ? q.line.replace(/ *\([^)]*\)|\[\[|\]\]/g, '') : q.line).replace('{}', text); // 填好答案的整句
   async function judge(q, text) {
     const ms = Math.round(performance.now() - q.since);
     if (isAbs(q)) return Api.submitAbsAnswer({ item_id: q.it.id, user_answer: text, elapsed_ms: ms, used_hint: q.helped, current_combo: g.combo });

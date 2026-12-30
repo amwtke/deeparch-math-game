@@ -139,3 +139,12 @@
 .tf-heap .tf-in{animation:tf-in .3s}
 @media(max-height:480px){.tf-heaps{min-height:60px;gap:5px}.tf-heap{grid-template-columns:repeat(3,13px);grid-auto-rows:13px;padding:3px}.tf-heap span{border-width:2px}}
 @media(prefers-reduced-motion:reduce){.tf-heap .tf-in{animation:none}}
+
+/* 去绝对值:像素字体里的竖线像字母 I,0 像方框,换普通字体 */
+.tf-math,.tf-math .tf-line,.tf-math .tf-sub,.tf-sign.tf-math{font-family:Verdana,Roboto,"DejaVu Sans","ZCOOL KuaiLe","PingFang SC",sans-serif}
+.tf-math .tf-sub{font-size:15px}.tf-math .tf-gap{white-space:nowrap}.tf-part{display:inline-block;white-space:nowrap;margin-right:.3em}.tf-sign.tf-math{font-size:20px}.tf-ask.tf-math{font-size:clamp(18px,5vw,28px)}
+.tf-axis{width:100%;max-width:520px;fill:none;stroke:var(--ink);stroke-width:4}
+.tf-axis text{fill:var(--ink);stroke:none;font:bold 19px Verdana,Roboto,sans-serif;text-anchor:middle}.tf-axis .tf-here{fill:#c62828}
+.tf-axis .tf-hop{stroke:#ef6c00}
+@media(max-width:760px){.tf-math .tf-sub{font-size:13px}.tf-sign.tf-math{font-size:17px}}
+@media(max-height:480px){.tf-math .tf-sub{font-size:12px;line-height:1.2}}
