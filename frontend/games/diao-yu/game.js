@@ -115,7 +115,7 @@ function create(host) {
     L.b = 2 * S; L.x0 = 8; L.x1 = tall ? W - 8 : W - crank - 28; // 横屏时手柄在右边,鱼不游到手柄底下
     L.sea = top + boardH + 46 * L.b * .92; L.rx = (L.x0 + L.x1) / 2; L.bx = L.rx - ROD.x * L.b; L.by = L.sea - 44 * L.b; L.ry = L.by + ROD.y * L.b;
     L.top = L.sea + 14 * S; L.floor = tall ? H - crank - 26 : H - 40; L.rest = L.sea - L.ry + 10 * S;
-    bg = scenery(W, H, L.sea); L.ax = tall ? L.floor - 6 : L.floor + 6; for (const f of g.fish) if (f.lane != null) { f.y = laneY(f); if (f.spot != null) f.x = spotX(f.spot); }
+    bg = scenery(W, H, L.sea); L.ax = tall ? L.floor - 24 : L.floor + 6; /* 竖屏时数轴下面就是手柄,数字要露全 */ for (const f of g.fish) if (f.lane != null) { f.y = laneY(f); if (f.spot != null) f.x = spotX(f.spot); }
   }
   // 去绝对值:海底有一条数轴 (L.ax 是它的高度),鱼活动的地方要让出一点。解方程时船停在 q.it.center,一格宽 unit()
   const hasAxis = q => !!q?.it && (q.it.center != null || !!q.it.marks?.length);
@@ -129,7 +129,7 @@ function create(host) {
   // state: menu 菜单 → aim 瞄准 → cast 下钩 → bite 咬钩 (等后端判题) → reel 收线 → land 上船 → done 看解析,歇几秒自动往下 → (bonus 鱼群) → aim …… → end
   //        收线时鱼挣脱了 → back → aim,再钩一次 (不重新判题)
   //        钩错了或钩空了 → back 空钩收回来 → aim
-  const g = { state: 'menu', mode: 'easy', queue: [], at: 0, extra: 0, q: null, fish: [], bits: [], caught: [], pearls: 0, combo: 0, wrongs: new Map(), a: 0, len: 0, target: null, hooked: null, swing: 0, manual: false, time: 0, t: 0, got: 0, spin: 0, idle: 0, fresh: new Set(), unsaved: 0, pull: 0, tug: 0, tugT: 0, tense: 0 };
+  const g = { state: 'menu', mode: 'easy', queue: [], at: 0, extra: 0, q: null, fish: [], bits: [], caught: [], pearls: 0, combo: 0, wrongs: new Map(), a: 0, len: 0, target: null, hooked: null, swing: 0, manual: false, pick: null, time: 0, t: 0, got: 0, spin: 0, idle: 0, fresh: new Set(), unsaved: 0, pull: 0, tug: 0, tugT: 0, tense: 0 };
 
   /* ---------- 鱼竿 ---------- */
   const rod = { kind: 'wood', level: 1, speed: 1 }, fx = Rods.fx(calm); // 正在用的鱼竿。连不上服务器就先用木头竿
@@ -192,7 +192,7 @@ function create(host) {
       const dir = Math.random() < .5 ? 1 : -1, f = { kind: kinds[lane], text, lane, dir, v: (26 + rand(16)) * (1 - lane * .12), ph: Math.random() * 6, rot: 0 };
       const w = lenOf(f); f.x = dir > 0 ? L.x0 - w * .6 : L.x1 + w * .6; f.y = laneY(f); f.enter = L.x0 + (L.x1 - L.x0) * (.25 + Math.random() * .5); g.fish.push(f);
     });
-    g.hooked = g.target = null; g.len = L.rest; set('aim');
+    g.hooked = g.target = g.pick = null; g.len = L.rest; set('aim');
   }
   function onAxis(q, kinds) { // 解方程:每条鱼停在数轴上自己的那一格。挑一种住法,让同一层的鱼不挤在一起、从船上看过去也不重叠
     const at = shuffle([...q.choices]).map(Number), w = kinds.map(kind => lenOf({ kind })), y = [0, 1, 2].map(lane => laneY({ lane })); let best = null, most = -1e9;
@@ -209,10 +209,15 @@ function create(host) {
   const tip = (len = g.len) => [L.rx + Math.sin(g.a) * len, L.ry + Math.cos(g.a) * len];
   const angleTo = (x, y) => Math.atan2(x - L.rx, y - L.ry);
   const inside = f => f.x > L.x0 && f.x < L.x1;
-  function aimed() { // 钩线扫到的鱼 (有好几条时取最正的那条)
+  function aimed() { // 手指点着的鱼;没点着鱼就是钩线扫到的鱼 (有好几条时取最正的那条)
+    if (g.manual && g.pick) return inside(g.pick) ? g.pick : null;
     let best = null, least = 9; for (const f of g.fish) { if (f.flee || f.lane == null || !inside(f)) continue; const d = Math.hypot(f.x - L.rx, f.y - L.ry), miss = Math.abs(g.a - angleTo(f.x, f.y)), half = Math.atan(lenOf(f) * .5 / d) + .03; if (miss < half && miss < least) { least = miss; best = f; } } return best;
   }
-  function cast() { if (g.state !== 'aim') return; g.manual = false; g.target = aimed(); SFX.cast(); set('cast'); }
+  function touched(x, y) { // 手指点在哪条鱼上:先看答案牌,再看鱼身 (大一圈,好点)。鱼排在一条线上时也不会钩错
+    const near = (hit, cy) => g.fish.filter(f => f.lane != null && !f.flee && f.text && hit(f)).sort((a, b) => Math.hypot(a.x - x, cy(a) - y) - Math.hypot(b.x - x, cy(b) - y))[0] || null, pad = 10;
+    return near(f => { const b = signBox(f); return Math.abs(x - b.x) <= b.w / 2 + 3 && y >= b.y - b.h - 3 && y <= b.y + 3; }, f => signBox(f).y) || near(f => Math.abs(x - f.x) <= lenOf(f) / 2 + pad && Math.abs(y - f.y - bobOf(f)) <= FISH[f.kind].h * pxOf() / 2 + pad, f => f.y);
+  }
+  function cast() { if (g.state !== 'aim') return; g.target = aimed(); g.manual = false; g.pick = null; SFX.cast(); set('cast'); }
   async function bite(f) {
     const q = g.q; g.hooked = f; f.home = f.lane; f.lane = null; splash(...tip(), 6); fx.burst(scene(), ...tip(), 14); if (f.loose) { SFX.hooked(); reelIn(f); return; } // 挣脱过的鱼早就答对了,不再判题
     SFX.bite(); set('bite'); let r;
@@ -335,6 +340,7 @@ function create(host) {
     g.time += dt; g.t += dt; if (g.state !== 'menu' && g.state !== 'end') fx.step(dt, scene()); const st = g.state, aiming = st === 'aim';
     if (aiming) {
       const t = aimed(); if (t !== g.target) { g.target = t; }
+      if (g.manual && g.pick) g.a = clamp(angleTo(g.pick.x, g.pick.y), -AIM_MAX, AIM_MAX); // 按着不放时,钩线跟着那条鱼
       if (!g.manual) { g.swing += dt * SWING_SPEED * (t ? .4 : 1); g.a = Math.sin(g.swing) * SWING; } // 扫到鱼时摆得慢一点,好按
     } else if (st === 'cast') {
       const t = g.target; if (t) { const w = angleTo(t.x, t.y); g.a += (w - g.a) * Math.min(1, dt * 14); }
@@ -371,15 +377,21 @@ function create(host) {
     const [x, y] = tip(), up = Math.atan2(L.ry - y, L.rx - x), wag = Math.sin(g.time * (g.tug ? 26 : 12)) * (calm ? .06 : g.tug ? .34 : .16), k = Math.min(1, g.t * 4), base = g.state === 'bite' ? (f.dir > 0 ? 0 : Math.PI) : up; f.hung = g.state === 'reel';
     f.rot = f.hung ? (f.rot0 ?? base) + (up - (f.rot0 ?? base)) * k + wag : wag; const half = f.hung ? lenOf(f) * .42 * k : 0; f.x = x - Math.cos(up) * half; f.y = y - Math.sin(up) * half;
   }
+  const bobOf = f => f === g.hooked ? 0 : Math.sin(f.ph * .4) * 4 * S; // 鱼一上一下地浮
   function drawFish(f) {
-    const s = sprite(f.kind)[Math.floor(f.ph) % 2], k = pxOf() * (f.small || 1), w = s.width * k, h = s.height * k, bob = f === g.hooked ? 0 : Math.sin(f.ph * .4) * 4 * S;
+    const s = sprite(f.kind)[Math.floor(f.ph) % 2], k = pxOf() * (f.small || 1), w = s.width * k, h = s.height * k, bob = bobOf(f);
     g2.save(); g2.translate(f.x, f.y + bob);
     if (f === g.target && (g.state === 'aim' || g.state === 'cast')) { g2.strokeStyle = '#ffe14d'; g2.lineWidth = 5; g2.setLineDash([12, 8]); g2.lineDashOffset = -g.time * 30; g2.beginPath(); g2.ellipse(0, 0, w * .62, h * .72, 0, 0, 7); g2.stroke(); g2.setLineDash([]); }
     if (f.hung || g.state === 'land' && f === g.hooked) { g2.rotate(f.rot); if (Math.cos(f.rot) < 0) g2.scale(1, -1); } else { g2.scale(f.dir, 1); g2.rotate(f.rot || 0); }
-    g2.drawImage(s, -w / 2, -h / 2, w, h); g2.restore(); if (f.text && !f.hung && f.x > -w / 2 && f.x < W + w / 2 && f !== (g.state === 'land' && g.hooked)) sign(f, f.y + bob - h / 2 - 4 * S);
+    g2.drawImage(s, -w / 2, -h / 2, w, h); g2.restore();
   }
-  function sign(f, y) { // 鱼背的答案牌
-    const size = Math.round(clamp(25 * S, 18, 32)), lit = f === g.target; g2.font = `${size}px ${g.q && isAbs(g.q) ? MATH_FONT : '"ZCOOL KuaiLe","PingFang SC",sans-serif'}`; const w = g2.measureText(f.text).width + 22, h = size + 10, x = clamp(f.x, w / 2 + 6, W - w / 2 - 6);
+  function signBox(f) { // 答案牌在哪:x 是中间,y 是底边
+    const size = Math.round(clamp(25 * S, 18, 32)); g2.font = `${size}px ${g.q && isAbs(g.q) ? MATH_FONT : '"ZCOOL KuaiLe","PingFang SC",sans-serif'}`; const w = g2.measureText(f.text).width + 22;
+    return { w, h: size + 10, x: clamp(f.x, w / 2 + 6, W - w / 2 - 6), y: f.y + bobOf(f) - FISH[f.kind].h * pxOf() / 2 - 4 * S };
+  }
+  function signs() { for (const f of g.fish) { const half = lenOf(f) / 2; if (f.text && !f.hung && f.x > -half && f.x < W + half && !(g.state === 'land' && f === g.hooked)) sign(f); } }
+  function sign(f) { // 鱼背的答案牌
+    const { x, y, w, h } = signBox(f), lit = f === g.target;
     g2.fillStyle = INK; g2.fillRect(x - w / 2 - 3, y - h - 3, w + 6, h + 6); g2.fillStyle = f.no ? '#ff8a80' : lit ? '#ffd600' : '#fff8e1'; g2.fillRect(x - w / 2, y - h, w, h); g2.fillStyle = INK; g2.textAlign = 'center'; g2.textBaseline = 'middle'; g2.fillText(f.text, x, y - h / 2 + 1);
     if (f.no) { g2.strokeStyle = '#c62828'; g2.lineWidth = 4; g2.beginPath(); g2.moveTo(x - w / 2 + 6, y - h / 2); g2.lineTo(x + w / 2 - 6, y - h / 2); g2.stroke(); }
   }
@@ -391,9 +403,10 @@ function create(host) {
     }
     if (playing && hasAxis(g.q) && g.state !== 'bonus') axis(g.q);
     for (const f of g.fish) if (f !== g.hooked) drawFish(f);
-    const b = Rods.boat(rod.kind); g2.drawImage(b, L.bx, L.by + rock, b.width * L.b, b.height * L.b);
+    const b = Rods.boat(rod.kind); g2.drawImage(b, L.bx, L.by + rock, b.width * L.b, b.height * L.b); const pulling = g.state === 'reel' || g.state === 'land'; if (pulling) signs(); // 答案牌不能被船和鱼钩挡住;收线时钩着的鱼在最前面
     if (playing && g.state !== 'bonus') { const [x, y] = tip(); if (g.state !== 'land' && rod.kind !== 'wood') { fx.line(g2, scene(rock)); hook(x, y); } else if (g.state !== 'land') { const tense = g.state === 'reel' ? Math.sin(g.time * 40) * (g.tug ? 3 : 1) : 0; const red = g.state === 'reel' ? g.tense : 0; g2.strokeStyle = `rgb(255,${255 - 190 * red},${255 - 200 * red})`; g2.lineWidth = 2.5 + red * 3; g2.beginPath(); g2.moveTo(L.rx, L.ry + rock); g2.quadraticCurveTo((L.rx + x) / 2 + tense, (L.ry + y) / 2, x, y); g2.stroke(); hook(x, y); } fx.aura(g2, scene(rock)); if (g.hooked) drawFish(g.hooked); fx.front(g2, scene(rock)); }
     g2.fillStyle = '#ffffffcc'; for (let x = -20; x < W; x += 26) g2.fillRect(x + (calm ? 0 : Math.sin(g.time + x) * 6), L.sea + Math.sin(g.time * 2 + x * .05) * 2, 14, 3);
+    if (!pulling) signs();
     g2.fillStyle = '#e3f6ff'; for (const p of g.bits) if (!p.bubble) g2.fillRect(p.x, p.y, 6 * S, 6 * S);
     if (g.state === 'bonus') { const k = 1 - g.t / BONUS_SECONDS, w = L.x1 - L.x0 - 40; g2.fillStyle = INK; g2.fillRect(L.x0 + 17, L.floor + 9, w + 6, 18); g2.fillStyle = '#ffd600'; g2.fillRect(L.x0 + 20, L.floor + 12, w * Math.max(0, k), 12); }
   }
@@ -424,10 +437,11 @@ function create(host) {
   on($.crank, 'wheel', e => { e.preventDefault(); if (g.state === 'reel') { const d = clamp(e.deltaY / 200, -.6, .6); turnWheel(d); crank(Math.abs(d) / 6.2832); } }, { passive: false });
   on(window, 'keydown', e => { if (e.key === 'Escape' && shop.isOpen) shop.close(); else if (e.key === 'Escape' && !$.book.hidden) shutBook(); else if (g.state === 'reel' && e.key.startsWith('Arrow')) { e.preventDefault(); nudge(); } else if (e.key === ' ' && document.activeElement?.tagName !== 'BUTTON' && !e.repeat) { e.preventDefault(); go(); } });
   const at = e => { const r = root.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-  const point = e => { const [x, y] = at(e); g.a = clamp(angleTo(x, Math.max(y, L.ry + 20)), -AIM_MAX, AIM_MAX); };
-  on($.view, 'pointerdown', e => { const [x, y] = at(e); if (g.state === 'bonus') { net(x, y); return; } if (g.state !== 'aim' || y < L.sea) return; g.manual = true; try { $.view.setPointerCapture(e.pointerId); } catch {} point(e); }); // 也可以用手指在水里瞄准,松手就下钩
+  let px = 0, py = 0; // 上次认鱼时手指在哪。手指只抖了一点就不重新认,免得鱼游开了换成别的鱼
+  const point = (e, first) => { const [x, y] = at(e); if (!first && g.pick && Math.hypot(x - px, y - py) < 12) return; px = x; py = y; g.pick = touched(x, y); const f = g.pick; g.a = clamp(f ? angleTo(f.x, f.y) : angleTo(x, Math.max(y, L.ry + 20)), -AIM_MAX, AIM_MAX); };
+  on($.view, 'pointerdown', e => { const [x, y] = at(e); if (g.state === 'bonus') { net(x, y); return; } if (g.state !== 'aim' || y < L.sea && !touched(x, y)) return; g.manual = true; try { $.view.setPointerCapture(e.pointerId); } catch {} point(e, true); }); // 也可以用手指在水里瞄准,松手就下钩
   on($.view, 'pointermove', e => { if (g.manual && g.state === 'aim') point(e); });
-  on($.view, 'pointerup', e => { if (g.manual && g.state === 'aim') { point(e); cast(); } }); on($.view, 'pointercancel', () => { g.manual = false; });
+  on($.view, 'pointerup', e => { if (g.manual && g.state === 'aim') { point(e); cast(); } }); on($.view, 'pointercancel', () => { g.manual = false; g.pick = null; });
   on($.help, 'click', () => { if (!g.q) return; g.q.helped = true; ui(); });
   on($.mute, 'click', () => { window.Audio.toggle(); if (muted()) hush(); ui(); }); on($.home, 'click', menu); on($.back, 'click', menu); on($.again, 'click', () => start(g.mode)); root.querySelectorAll('[data-book]').forEach(b => on(b, 'click', openBook)); root.querySelectorAll('[data-shop]').forEach(b => on(b, 'click', openShop)); on($.shut, 'click', shutBook); on($.quit, 'click', () => window.Platform.exit());
   const stages = show => { $.stages.hidden = !show; $.modes.hidden = show; $.say.textContent = show ? '去掉绝对值，先看里面：是正数就照抄，是负数就在整体前面加负号。' : SAY; }, SAY = $.say.textContent; // 绝对值有四关,点进去再选
