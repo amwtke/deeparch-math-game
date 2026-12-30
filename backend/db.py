@@ -164,6 +164,18 @@ def init_db() -> None:
             created_at TEXT DEFAULT (datetime('now', 'localtime'))
         );
 
+        -- 去绝对值的题 (海底钓鱼):每次作答一行
+        CREATE TABLE IF NOT EXISTS jue_dui_zhi_answers (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            item_id TEXT NOT NULL,          -- backend/jue_dui_zhi.py 的题号,如 'OPEN-5-2'
+            kind TEXT NOT NULL,             -- 题型,如 'OPEN'
+            user_answer TEXT,
+            correct INTEGER NOT NULL,
+            elapsed_ms INTEGER,
+            used_hint INTEGER DEFAULT 0,
+            created_at TEXT DEFAULT (datetime('now', 'localtime'))
+        );
+
         CREATE INDEX IF NOT EXISTS idx_grammar_answers_created ON grammar_answers(created_at);
 
         -- 英语阅读闯关 (yue-du):每道题一行
@@ -408,7 +420,8 @@ def log_answer(
         )
 
 
-def log_cheng_chu_answer(
+def log_item_answer(
+    table: str,
     *,
     item_id: str,
     kind: str,
@@ -417,11 +430,13 @@ def log_cheng_chu_answer(
     elapsed_ms: int,
     used_hint: bool,
 ) -> None:
-    """记录塔防的一道乘除法题,同时写入共享 daily_log。"""
+    """记录一道题库里的数学题 (乘除法、去绝对值),同时写入共享 daily_log。"""
+    if table not in ("cheng_chu_answers", "jue_dui_zhi_answers"):
+        raise ValueError(table)
     with get_conn() as conn:
         c = conn.cursor()
         c.execute(
-            """INSERT INTO cheng_chu_answers
+            f"""INSERT INTO {table}
                (item_id, kind, user_answer, correct, elapsed_ms, used_hint)
                VALUES (?, ?, ?, ?, ?, ?)""",
             (item_id, kind, user_answer, int(correct), elapsed_ms, int(used_hint)),
@@ -503,6 +518,7 @@ def reset_all() -> None:
         c.execute("DELETE FROM answers")
         c.execute("DELETE FROM decompose_answers")
         c.execute("DELETE FROM cheng_chu_answers")
+        c.execute("DELETE FROM jue_dui_zhi_answers")
         c.execute("DELETE FROM grammar_answers")
         c.execute("DELETE FROM grammar_progress")
         c.execute("DELETE FROM grammar_book")
