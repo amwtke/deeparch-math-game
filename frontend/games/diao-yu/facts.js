@@ -1,7 +1,7 @@
 // === 海底钓鱼 (diao-yu) 图鉴里每种鱼的资料 ===
 // 身长、体重、习性都是真实的 (岩浆鱼是想象的,写明了)。查不到准数的就写“没人知道”,别编。
 // real 大名、latin 拉丁学名、kin 不是鱼的写明是什么、len 画大小对比用的长度 (米)、size/weight/home 三个数、like 体重像什么、
-// eat 吃什么、habit 习性、fun 你知道吗。远古的写 when (活在什么时候),不写 home。sizeName 默认“身长”;tall:身长量的是高 (海马)。
+// eat 吃什么、habit 习性、fun 你知道吗。远古的写 when (活在什么时候),不写 home。sizeName 默认“身长”;tall:len 量的是图的高 (海马、蝠鲼的翅膀)。len 对应整张图,所以螃蟹要算上钳子,菊石要算上头。
 // 句子给 7 岁孩子看:短、不用难字。加新鱼这里也要加,tests/test_diao_yu_api.py 会检查。
 
 window.DiaoYuFacts = {
@@ -12,7 +12,7 @@ window.DiaoYuFacts = {
   turtle: { real: '绿海龟', latin: 'Chelonia mydas', kin: '爬行动物', len: 1.1, size: '1 到 1.2 米', weight: '约 150 千克', like: '两个大人', home: '浅海', eat: '海草、海藻', habit: '用肺呼吸，过一会儿就要浮上来换气。', fun: '海龟妈妈会游很远很远，回到自己出生的沙滩下蛋。' },
   sail: { real: '平鳍旗鱼', latin: 'Istiophorus platypterus', len: 2.8, size: '2.5 到 3 米', weight: '30 到 60 千克', like: '一个大人', home: '0 到 200 米', eat: '沙丁鱼、鱿鱼', habit: '张开背上的大帆，把小鱼围成一团再吃。', fun: '它是海里游得最快的鱼之一。' },
   shark: { real: '大白鲨', latin: 'Carcharodon carcharias', len: 4.5, size: '4 到 5 米', weight: '约 1 吨', like: '一辆小汽车', home: '0 到 1200 米', eat: '鱼、海豹', habit: '要一直往前游，水流过鳃才能呼吸。', fun: '牙掉了，后面一排会补上来。一辈子要换几千颗牙。' },
-  ray: { real: '双吻前口蝠鲼', latin: 'Mobula birostris', len: 4.5, sizeName: '翼展', size: '4 到 5 米', weight: '1 吨多', like: '一辆小汽车', home: '0 到 1000 米', eat: '很小很小的浮游生物', habit: '像鸟一样拍翅膀游，有时还会跳出水面。', fun: '个子这么大，却没有毒刺。它的脑子是鱼里最大的。' },
+  ray: { real: '双吻前口蝠鲼', latin: 'Mobula birostris', len: 4.5, tall: true, sizeName: '翼展', size: '4 到 5 米', weight: '1 吨多', like: '一辆小汽车', home: '0 到 1000 米', eat: '很小很小的浮游生物', habit: '像鸟一样拍翅膀游，有时还会跳出水面。', fun: '个子这么大，却没有毒刺。它的脑子是鱼里最大的。' },
   angler: { real: '黑鮟鱇', latin: 'Melanocetus johnsonii', len: .18, size: '最长 18 厘米', weight: '没有准数', home: '100 到 4500 米', eat: '游过来的鱼虾', habit: '在黑黑的深海里一动不动，用灯笼引小鱼过来。', fun: '只有妈妈有灯笼，发光的是住在里面的细菌。爸爸只有 3 厘米。' },
   jelly: { real: '海月水母', latin: 'Aurelia aurita', kin: '刺胞动物', len: .25, sizeName: '伞宽', size: '15 到 30 厘米', weight: '几百克', like: '差不多全是水', home: '浅海', eat: '很小的浮游生物', habit: '伞一张一合，跟着海水慢慢漂。', fun: '它没有脑子，没有心，也没有骨头。' },
   angel: { real: '大神仙鱼', latin: 'Pterophyllum scalare', len: .13, size: '12 到 15 厘米', weight: '几十克', home: '亚马孙的河里', eat: '小虫、小虾', habit: '身子扁扁的，能在水草中间钻来钻去。', fun: '爸爸妈妈一起看着鱼卵，还会用嘴含着小鱼搬家。' },
@@ -22,7 +22,7 @@ window.DiaoYuFacts = {
   lion: { real: '魔鬼蓑鲉', latin: 'Pterois volitans', len: .32, size: '30 到 38 厘米', weight: '最重 1 千克多', like: '两瓶水', home: '2 到 55 米', eat: '小鱼、小虾', habit: '张开大大的鳍，把小鱼赶到角落里一口吞掉。', fun: '背上漂亮的长刺有毒，别的鱼都不敢惹它。' },
   hammer: { real: '路氏双髻鲨', latin: 'Sphyrna lewini', len: 3, size: '2.5 到 3.5 米', weight: '约 100 千克', like: '一只大熊猫', home: '0 到 500 米', eat: '鱼、鱿鱼', habit: '白天几十条、几百条一起游，晚上分开找吃的。', fun: '眼睛长在锤头两边，上面下面都看得见。' },
   eel: { real: '绿裸胸鳝', latin: 'Gymnothorax funebris', len: 1.8, size: '1.8 到 2.5 米', weight: '最重 29 千克', like: '一个小学生', home: '1 到 50 米', eat: '鱼、螃蟹', habit: '白天躲在石洞里，只露出头，晚上才出来。', fun: '它老张着嘴，不是要咬人，是在呼吸。' },
-  crab: { real: '三疣梭子蟹', latin: 'Portunus trituberculatus', kin: '甲壳动物', len: .17, sizeName: '壳宽', size: '15 到 20 厘米', weight: '几百克', like: '一瓶水', home: '10 到 50 米', eat: '贝壳、小鱼', habit: '最后一对脚像船桨，会游泳。', fun: '壳不会长大。它长大一点，就要脱掉旧壳换新的。' },
+  crab: { real: '三疣梭子蟹', latin: 'Portunus trituberculatus', kin: '甲壳动物', len: .28, sizeName: '壳宽', size: '15 到 20 厘米', weight: '几百克', like: '一瓶水', home: '10 到 50 米', eat: '贝壳、小鱼', habit: '最后一对脚像船桨，会游泳。', fun: '壳不会长大。它长大一点，就要脱掉旧壳换新的。' },
   seahorse: { real: '库达海马', latin: 'Hippocampus kuda', len: .17, tall: true, sizeName: '身高', size: '约 17 厘米', weight: '几十克', home: '0 到 8 米', eat: '很小的虾', habit: '用尾巴勾住海草，免得被水冲走。', fun: '海马宝宝是爸爸生的，装在爸爸肚子前的口袋里。' },
   octopus: { real: '真蛸', latin: 'Octopus vulgaris', kin: '软体动物', len: .8, sizeName: '连脚长', size: '60 厘米 到 1 米', weight: '约 3 千克', like: '一个大西瓜', home: '0 到 200 米', eat: '螃蟹、贝壳', habit: '会变颜色，趴在石头上谁也看不见。', fun: '它没有骨头，很小的洞也能钻进去。' },
   whale: { real: '蓝鲸', latin: 'Balaenoptera musculus', kin: '哺乳动物', len: 26, size: '24 到 30 米', weight: '100 到 150 吨', like: '25 头大象', home: '0 到 300 米', eat: '磷虾', habit: '张开大嘴吞一大口海水，再把水挤出去，留下磷虾。', fun: '它是地球上最大的动物。宝宝一出生就有 7 米长。' },
@@ -30,7 +30,7 @@ window.DiaoYuFacts = {
   narwhal: { real: '一角鲸', latin: 'Monodon monoceros', kin: '哺乳动物', len: 4.5, size: '4 到 5 米', weight: '1 吨多', like: '一辆小汽车', home: '0 到 1500 米', eat: '比目鱼、鱿鱼', habit: '住在很冷的北极，在冰缝里换气。', fun: '头上那根不是角，是一颗长牙，最长快 3 米。' },
   orca: { real: '虎鲸', latin: 'Orcinus orca', kin: '哺乳动物', len: 7, size: '6 到 8 米', weight: '3 到 6 吨', like: '一头大象', home: '0 到 300 米', eat: '鱼、海豹', habit: '一家人一辈子在一起，还会一起想办法抓鱼。', fun: '名字里有“鲸”，其实它是最大的海豚。' },
   blob: { real: '软隐棘杜父鱼', latin: 'Psychrolutes marcidus', len: .28, size: '不到 30 厘米', weight: '不到 2 千克', home: '600 到 1200 米', eat: '漂过来的小虾小蟹', habit: '懒懒地待在海底，等吃的自己过来。', fun: '在深海里它和普通的鱼差不多，捞上来才变得软塌塌。' },
-  ammonite: { real: '菊石', latin: 'Ammonoidea', kin: '软体动物', len: .15, sizeName: '壳宽', size: '几厘米到 2 米', weight: '没人知道', when: '4 亿年前到 6600 万年前', eat: '很小的海洋动物', habit: '住在壳的最外面一间，里面的小房间用来浮起来。', fun: '看着像蜗牛，其实是章鱼和鱿鱼的亲戚。' },
+  ammonite: { real: '菊石', latin: 'Ammonoidea', kin: '软体动物', len: .22, sizeName: '壳宽', size: '几厘米到 2 米', weight: '没人知道', when: '4 亿年前到 6600 万年前', eat: '很小的海洋动物', habit: '住在壳的最外面一间，里面的小房间用来浮起来。', fun: '看着像蜗牛，其实是章鱼和鱿鱼的亲戚。' },
   penguin: { real: '帝企鹅', latin: 'Aptenodytes forsteri', kin: '鸟', len: 1.1, sizeName: '身高', size: '1.1 到 1.2 米', weight: '22 到 45 千克', like: '一个大孩子', home: '能潜 500 多米', eat: '鱼、磷虾、鱿鱼', habit: '天冷的时候大家挤在一起，轮流站到中间取暖。', fun: '爸爸把蛋放在脚背上暖着，两个月不吃东西。' },
   trilobite: { real: '三叶虫', latin: 'Trilobita', kin: '节肢动物', len: .06, size: '大多几厘米', weight: '没人知道', when: '5.2 亿到 2.5 亿年前', eat: '海底的碎屑和小虫', habit: '在海底爬来爬去，遇到危险就卷成一个球。', fun: '它的眼睛是石头做的。最大的三叶虫有 70 厘米。' },
   lava: { real: '想象出来的鱼', latin: '', kin: '想象的鱼', len: .4, size: '约 40 厘米', weight: '像一块石头', home: '海底火山口', eat: '热乎乎的石头', habit: '在火山口边上游来游去，一点也不怕烫。', fun: '真的海里没有它。不过海底热泉旁边，真的住着不怕热的虾。' },

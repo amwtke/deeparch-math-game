@@ -360,7 +360,7 @@ function startDemo() {
 }
 // 存档点：蛋糕被吃光时，从这一波开头接着玩
 function keep() { saved = game.demo || game.over ? null : { mode: game.mode, gems: game.gems, lives: game.lives, wave: game.wave, right: game.right, towers: game.towers.map(({ type, c, r, lvl, spent }) => ({ type, c, r, lvl, spent })) }; }
-function restore(s) { const { wrongs, asked, ease, copies, copied, seen } = game; startGame(s.mode); Object.assign(game, { wrongs, asked, ease, copies, copied, seen, gems: s.gems, lives: s.lives, wave: s.wave, right: s.right || 0, built: s.towers.length }); s.towers.forEach(t => addTower(t.type, t.c, t.r, t.lvl, t.spent)); keep(); ui(); }
+function restore(s) { const { wrongs, asked, ease, copies, copied, seen } = game, rest = MODES[s.mode].chains ? { pool: game.pool, level: game.level } : null; startGame(s.mode); Object.assign(game, { wrongs, asked, ease, copies, copied, seen, ...rest, gems: s.gems, lives: s.lives, wave: s.wave, right: s.right || 0, built: s.towers.length }); s.towers.forEach(t => addTower(t.type, t.c, t.r, t.lvl, t.spent)); keep(); ui(); }
 function sendWave() {
   if (game.running || game.over || game.demo || card) return; keep(); game.queue = [];
   for (const e of WAVES[game.wave]) if (e === Q) game.queue.push({ type: Q, gap: 5 }); else for (let i = 0; i < e[1]; i++) game.queue.push({ type: e[0], gap: e[2] });
@@ -400,6 +400,7 @@ function step(dt) {
     m.slow -= dt; m.hit = Math.max(0, m.hit - dt); const k = m.slow > 0 ? .5 : 1; m.d += m.M.speed * k * (m.q ? rush : 1) * dt; m.ph += dt * k * (m.type === 'boss' ? 5 : m.type === 'bunny' ? 7 : 5.5);
     if (m.slow > 0 && !m.scoop) { m.scoop = make(SCOOP); m.scoop.position.y = m.M.top - (m.type === 'bunny' ? .4 : .02); m.body.add(m.scoop); } if (m.scoop) m.scoop.visible = m.slow > 0;
     if (m.d < LANE_LEN) { place(m); continue; }
+    if (m.found || (m.q && m.q.hit === m)) { hitWord(m); continue; } // 已经点对了,星星还在飞:算打中,不咬蛋糕
     leave(m); if (game.demo) continue; if (m.q && !m.q.solved) missed(m.q); game.lives = Math.max(0, game.lives - m.M.bite); SFX.bite(); const p = cake.position.clone().setY(1.2); burst(p, 16, ['#ff8fb8', '#fff', '#ff4668']); pop(p, '啊呜！'); cakeHit = 1; ui(); if (!game.lives) { finish(false); return; }
   }
   for (const t of game.towers) {
@@ -425,6 +426,7 @@ function wrongText() { // 错得最多的三道题，写上答案
 }
 // 没有“输”：蛋糕吃光就送宝石、补满草莓，这一波再来一次
 function finish(win) {
+  if (!win && MODES[game.mode].chains && board && !board.again && (!board.solved || board.missed)) game.pool.push(board.it); // 连着的三步没做完的那一步放回去,重来时接着做
   game.over = true; game.running = false; pick = chosen = null; dropSquad(); show('end'); SFX[win ? 'clear' : 'go']();
   if (win) saved = null; else { saved.lives = LIVES; saved.gems += RESCUE; game.ease *= EASE; }
   const n = game.lives >= 9 ? 3 : game.lives >= 5 ? 2 : 1;
@@ -529,8 +531,8 @@ async function judge(q, text) {
 async function shoot(m) {
   const q = m.q; if (game.demo || game.over || game.paused || card || pick || !q || q.tray || q.solved || q.busy || m.no || m.found || !m.g.visible) return;
   q.busy = true; m.sign.classList.add('tf-aim'); let r;
-  try { r = await judge(q, m.text); } catch (e) { console.error('判题失败', e); q.busy = false; m.sign?.classList.remove('tf-aim'); if (!off.signal.aborted) { q.clue = '连不上服务器，再点一次试试'; q.helped = true; ui(); } return; }
-  q.busy = false; if (off.signal.aborted || q.solved || m.gone) return; m.sign.classList.remove('tf-aim');
+  try { r = await judge(q, m.text); } catch (e) { console.error('判题失败', e); q.busy = false; m.sign?.classList.remove('tf-aim'); if (!off.signal.aborted) { q.note = '连不上服务器，再点一次试试'; ui(); } return; }
+  q.busy = false; q.note = ''; if (off.signal.aborted || q.solved || m.gone) return; m.sign.classList.remove('tf-aim');
   if (!r.correct) { game.combo = 0; m.no = true; q.helped = true; m.sign.classList.add('tf-no'); m.hit = .16; window.Audio?.wrong?.(); fine(q, m); ui(); return; }
   if (q.found.length + 1 < needs(q)) { half(q, m, r); return; }
   cheer(q, m, r, share(q));
@@ -610,15 +612,15 @@ function drawBoard() {
   if (abs) { // 去绝对值:算式只在等号、逗号后面折行
     const [l, r] = q.line.split('{}'), parts = t => t.split(/(?<==|，) ?/).filter(Boolean).map(p => el('span', 'tf-part', p));
     $.line.replaceChildren(...parts(l), el('span', 'tf-gap', q.filled ? q.answer : q.found.length ? q.found.join(' 或 ') + ' 或 ?' : '?'), ...parts(r));
-    $.sub.textContent = q.filled ? q.it.why + (q.coins ? `。金币 +${q.coins}` : '') : q.missed ? '没关系，这道题等会儿再来' : pick ? '点亮亮的草地，放下小动物' : q.helped ? q.clue : q.found.length ? '点对一个！还有别的解吗？' : (q.again ? '这道题又来啦！' : '') + q.it.ask; return;
+    $.sub.textContent = q.filled ? q.it.why + (q.coins ? `。金币 +${q.coins}` : '') : q.missed ? '没关系，这道题等会儿再来' : pick ? '点亮亮的草地，放下小动物' : q.note ? q.note : q.helped ? q.clue : q.found.length ? '点对一个！还有别的解吗？' : (q.again ? '这道题又来啦！' : '') + q.it.ask; return;
   }
   if (q.it?.ask) { // 猜词义:词一直标黄;读关键句:要提示或答对了才标出线索
     const show = q.it.id.startsWith('U7W') || q.helped || q.filled;
     $.line.replaceChildren(...q.line.split(/\[\[|\]\]|(?=\{\})|(?<=\{\})/).map((t, i) => t === '{}' ? el('span', 'tf-gap', q.filled ? q.answer : '?') : i % 2 && show ? el('span', 'tf-key', t) : t));
-    $.sub.textContent = q.filled ? (q.line.includes('{}') ? '' : `${q.hit.text}。`) + q.it.why : q.missed ? '没关系，这道题等会儿再来' : pick ? '点亮亮的草地，放下小动物' : q.it.ask + (q.helped ? ' ' + q.clue : ''); return;
+    $.sub.textContent = q.filled ? (q.line.includes('{}') ? '' : `${q.hit.text}。`) + q.it.why : q.missed ? '没关系，这道题等会儿再来' : pick ? '点亮亮的草地，放下小动物' : q.note || q.it.ask + (q.helped ? ' ' + q.clue : ''); return;
   }
   const [l, r] = q.line.split('{}'); $.line.replaceChildren(l, el('span', 'tf-gap', q.filled ? q.answer : '?'), r);
-  $.sub.textContent = q.filled ? (q.it?.why || '答对啦！') + (q.coins ? `${q.it ? '。' : ''}金币 +${q.coins}` : '') : q.missed ? '没关系，这道题等会儿再来' : pick ? '点亮亮的草地，放下小动物' : q.helped ? q.clue : q.again ? '这道题又来啦，这次点对它！' : '哪只怪物背着对的？点它！';
+  $.sub.textContent = q.filled ? (q.it?.why || '答对啦！') + (q.coins ? `${q.it ? '。' : ''}金币 +${q.coins}` : '') : q.missed ? '没关系，这道题等会儿再来' : pick ? '点亮亮的草地，放下小动物' : q.note ? q.note : q.helped ? q.clue : q.again ? '这道题又来啦，这次点对它！' : '哪只怪物背着对的？点它！';
 }
 function placeSigns() { // 词牌跟着怪物走，挤在一起时互相让开
   if (!game.q) return; const [w] = size(), P = [];
@@ -647,7 +649,7 @@ function helpLine(q) {
 }
 // 加法的“帮帮我”：从红色那边搬几块过来，把绿色凑成 10
 function help() {
-  const q = game.q; if (!q || q.solved) return; q.helped = true; $.ask.classList.toggle('tf-num', !isAbs(q)); $.ask.classList.toggle('tf-math', isAbs(q)); if (q.tray) { q.tip = q.typing ? '' : q.clue; q.typing = false; } ui(); if (q.it?.pic) helpGroups(q.it.pic); else if (hasLine(q)) helpLine(q); if (q.it) return; // 不会打就改成拼词块
+  const q = game.q; if (!q || q.solved) return; q.helped = true; q.note = ''; $.ask.classList.toggle('tf-num', !isAbs(q)); $.ask.classList.toggle('tf-math', isAbs(q)); if (q.tray) { q.tip = q.typing ? '' : q.clue; q.typing = false; } ui(); if (q.it?.pic) helpGroups(q.it.pic); else if (hasLine(q)) helpLine(q); if (q.it) return; // 不会打就改成拼词块
   card = true; const a1 = q.a % 10, b1 = q.b % 10, need = 10 - a1, T = n => Math.floor(n / 10), cells = (n, cls) => Array.from({ length: 10 }, (_, i) => `<span class="${i < n ? cls : ''}"></span>`).join(''), bars = (n, cls) => `<div class="tf-tens">${`<div class="tf-ten ${cls}"></div>`.repeat(n)}</div>`;
   $.ask.innerHTML = `<i>${q.a}</i> + <u>${q.b}</u> = ?`; $.blocks.innerHTML = `<div class="tf-side">${bars(T(q.a), '')}<div class="tf-frame">${cells(a1, 'tf-a')}</div></div><div class="tf-side">${bars(T(q.b), 'tf-r')}<div class="tf-frame">${cells(b1, 'tf-b')}</div></div>`;
   $.quiz.hidden = false; $.done.focus(); $.tip.textContent = `${a1} 再要 ${need} 个，凑成 10`; const [A, B] = $.blocks.querySelectorAll('.tf-frame'), from = B.querySelectorAll('.tf-b');
