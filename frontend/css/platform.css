@@ -147,3 +147,24 @@ html.zoomed, html.zoomed * { touch-action: auto !important; }
   border-bottom-color: #8E1616;
   text-shadow: 2px 2px 0 #8E1616;
 }
+
+/* 答错扣了金币、宝石。不挡手指,自己会消失 */
+.loss-pop {
+  position: fixed;
+  left: 50%;
+  top: 66%;
+  z-index: 3000;
+  transform: translate(-50%, -50%);
+  padding: 10px 22px;
+  background: #5c1420f2;
+  color: #fff;
+  border: 4px solid #ff8a80;
+  box-shadow: 0 0 0 3px #2c2433;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: loss-pop .25s ease-out;
+}
+.loss-row { font-size: 30px; }
+.loss-note { margin-top: 4px; font-size: 18px; color: #ffe45c; }
+@keyframes loss-pop { from { transform: translate(-50%, -50%) scale(1.15); opacity: 0; } }

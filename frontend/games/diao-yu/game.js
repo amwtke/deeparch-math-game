@@ -181,7 +181,7 @@ function create(host) {
   }
 
   function start(mode) {
-    Object.assign(g, { mode, queue: deal(mode), at: -1, extra: 0, fish: [], bits: [], caught: [], pearls: 0, gems: 0, combo: 0, wrongs: new Map(), swing: 0, fresh: new Set() }); fx.clear();
+    Object.assign(g, { mode, queue: deal(mode), at: -1, extra: 0, fish: [], bits: [], caught: [], pearls: 0, gems: 0, lost: [0, 0], combo: 0, wrongs: new Map(), swing: 0, fresh: new Set() }); fx.clear();
     $.menu.hidden = $.end.hidden = true; $.top.hidden = $.board.hidden = $.crank.hidden = false; next();
   }
   function next() {
@@ -230,7 +230,7 @@ function create(host) {
       if (rare || lured) { f.kind = rare || lured; SFX.rare(); splash(f.x, f.y, 24); }
       window.Audio.combo(Math.min(8, g.combo)); reelIn(f); return;
     }
-    g.combo = 0; q.misses++; q.helped = true; q.note = `不是 ${f.text}。${q.clue}`; g.wrongs.set(q.id, { q, times: (g.wrongs.get(q.id)?.times || 0) + 1 }); window.Audio.wrong(); letGo(f, true);
+    g.lost[0] += r.coins_lost || 0; g.lost[1] += r.gems_lost || 0; g.combo = 0; q.misses++; q.helped = true; q.note = `不是 ${f.text}。${q.clue}`; g.wrongs.set(q.id, { q, times: (g.wrongs.get(q.id)?.times || 0) + 1 }); window.Audio.wrong(); letGo(f, true);
   }
   function finished(q, text) { q.done = text; const w = g.wrongs.get(q.id); if (w) w.answer = text; } // 这道题答完了
   const wow = k => FISH[k].rare ? `哇！稀有的${FISH[k].name}！` : FISH[k].ancient ? `哇！远古的${FISH[k].name}！` : FISH[k].rod ? `${Rods.RODS[FISH[k].rod].name}引来了${FISH[k].name}！` : '钩到啦！';
@@ -311,7 +311,7 @@ function create(host) {
     const n = {}; g.caught.forEach(k => { n[k] = (n[k] || 0) + 1; });
     $.album.replaceChildren(...Object.keys(FISH).filter(k => n[k]).map(k => el('div', { class: g.fresh.has(k) ? 'dy-new' : '' }, [picture(k, 1.5), el('span', null, `${FISH[k].name} ×${n[k]}`)])));
     const again = [...g.wrongs.values()].filter(w => w.answer).sort((x, y) => y.times - x.times).slice(0, 3);
-    $.etext.classList.toggle('dy-formula', !!MODES[g.mode].abs); $.etext.textContent = `你钓到了 ${g.caught.length} 条鱼！` + (g.gems ? `得到 ${g.gems} 颗宝石 💎` : '') + (again.length ? '\n再看看：' + again.map(w => whole(w.q, w.answer) + (w.q.line.includes('[[') ? `（${w.answer}）` : '')).join('\n') : ''); $.again.focus();
+    $.etext.classList.toggle('dy-formula', !!MODES[g.mode].abs); $.etext.textContent = `你钓到了 ${g.caught.length} 条鱼！` + (g.gems ? `得到 ${g.gems} 颗宝石 💎` : '') + (g.lost.some(Boolean) ? `\n选错扣了 ${g.lost[0]} 金币、${g.lost[1]} 宝石` : '') + (again.length ? '\n再看看：' + again.map(w => whole(w.q, w.answer) + (w.q.line.includes('[[') ? `（${w.answer}）` : '')).join('\n') : ''); $.again.focus();
   }
   function menu() { hush(); fx.clear(); loadRod(); keepSilver(); g.q = null; g.fish = []; g.hooked = null; $.end.hidden = true; $.menu.hidden = false; $.top.hidden = $.board.hidden = $.crank.hidden = true; for (let i = 0; i < 5; i++) { const kind = ['clown', 'turtle', 'shark', 'tang', 'ray'][i]; g.fish.push({ kind, dir: i % 2 ? 1 : -1, v: 30 + i * 5, ph: i, rot: 0, demo: true, x: W * (.15 + i * .18), y: L.top + (L.floor - L.top) * (.12 + i * .2) }); } set('menu'); }
 

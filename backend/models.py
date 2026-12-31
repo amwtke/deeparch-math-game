@@ -19,7 +19,14 @@ class AnswerSubmit(BaseModel):
     current_combo: int = Field(..., ge=0)
 
 
-class AnswerResult(BaseModel):
+class WrongLoss(BaseModel):
+    """答错扣掉的金币和宝石,所有判题结果都带着。前端统一在 platform.js 的 showLoss() 里显示。"""
+    coins_lost: int = 0
+    gems_lost: int = 0
+    loss_doubled: bool = False  # 连着错两道以上,加倍扣了
+
+
+class AnswerResult(WrongLoss):
     """后端判定结果 + 增量更新后的状态。"""
     correct: bool
     expected: int
@@ -85,7 +92,7 @@ class DecomposeAnswerSubmit(BaseModel):
     elapsed_ms: int = Field(..., ge=0)
 
 
-class DecomposeAnswerResult(BaseModel):
+class DecomposeAnswerResult(WrongLoss):
     """分解游戏的判定结果 + 增量更新后的状态。"""
     correct: bool
     expected_tens: int      # 总是有,用于前端"答错时演示正确分解"
@@ -206,7 +213,7 @@ class GrammarAnswerSubmit(BaseModel):
     elapsed_ms: int = Field(..., ge=0)
 
 
-class GrammarAnswerResult(BaseModel):
+class GrammarAnswerResult(WrongLoss):
     correct: bool
     expected: str
     perfect: bool       # 答对,而且前两步也一次做对
@@ -242,7 +249,7 @@ class GrammarBlankResult(BaseModel):
     expected: str
 
 
-class GrammarPassageResult(BaseModel):
+class GrammarPassageResult(WrongLoss):
     results: list[GrammarBlankResult]
     correct_count: int
     total: int
@@ -317,7 +324,7 @@ class ReadingAnswerSubmit(BaseModel):
     elapsed_ms: int = Field(..., ge=0)
 
 
-class ReadingAnswerResult(BaseModel):
+class ReadingAnswerResult(WrongLoss):
     correct: bool
     expected: str       # 正确选项的字母
     perfect: bool       # 答对,而且第一步找线索也一次做对
@@ -357,11 +364,12 @@ class TaFangAnswerSubmit(BaseModel):
     item_id: str = Field(..., max_length=16)
     user_answer: str = Field(..., max_length=200)
     helped: bool = False
+    typed: bool = False  # 仿写整句时自己打字的
     elapsed_ms: int = Field(..., ge=0)
     mode: str = Field("tafang", pattern="^(tafang|diaoyu)$")  # 哪个游戏里答的
 
 
-class TaFangAnswerResult(BaseModel):
+class TaFangAnswerResult(WrongLoss):
     correct: bool
     right_words: int    # 仿写整句:从头连着对了几个词
     today_done: int
@@ -404,7 +412,7 @@ class ChengChuSubmit(BaseModel):
     current_combo: int = Field(..., ge=0)
 
 
-class ChengChuResult(BaseModel):
+class ChengChuResult(WrongLoss):
     correct: bool
     coins_earned: int
     new_combo: int

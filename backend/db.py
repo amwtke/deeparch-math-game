@@ -70,6 +70,9 @@ def _ensure_player_state_columns(conn: sqlite3.Connection) -> None:
         conn.execute("UPDATE player_state SET gems = ? WHERE id = 1", (earned,))
     if "equipped_rod" not in cols:
         conn.execute("ALTER TABLE player_state ADD COLUMN equipped_rod TEXT DEFAULT 'wood'")
+    if "wrong_streak" not in cols:
+        # 连着答错几道了,答对归零。连错两道起加倍扣
+        conn.execute("ALTER TABLE player_state ADD COLUMN wrong_streak INTEGER DEFAULT 0")
 
 
 def init_db() -> None:
@@ -319,6 +322,28 @@ def update_player_state(
             c.execute("UPDATE player_state SET badges = ? WHERE id = 1", (badges_json,))
 
 
+def settle_wrongs(answers: list[bool], *, coins: int, gems: int) -> dict[str, Any]:
+    """按顺序看每道题的对错:答错扣金币和宝石,从连着错的第二道起加倍;答对就重新数。最少扣到 0。
+
+    返回真的扣掉了多少,给前端显示。
+    """
+    with get_conn() as conn:
+        conn.execute("BEGIN IMMEDIATE")  # 先锁住再读,两个请求一起来也不会扣错
+        row = conn.execute("SELECT total_coins, gems, wrong_streak FROM player_state WHERE id = 1").fetchone()
+        streak, times, doubled = row["wrong_streak"] or 0, 0, False
+        for correct in answers:
+            streak = 0 if correct else streak + 1
+            if not correct:
+                times += 2 if streak >= 2 else 1
+                doubled = doubled or streak >= 2
+        coins_lost, gems_lost = min(row["total_coins"], coins * times), min(row["gems"], gems * times)
+        conn.execute(
+            "UPDATE player_state SET total_coins = total_coins - ?, gems = gems - ?, wrong_streak = ? WHERE id = 1",
+            (coins_lost, gems_lost, streak),
+        )
+    return {"coins_lost": coins_lost, "gems_lost": gems_lost, "loss_doubled": doubled}
+
+
 def set_equipped(slot: str, cosmetic_id: str | None) -> None:
     """更新 player_state.equipped_cosmetics 的某个槽位。
 
@@ -530,7 +555,7 @@ def reset_all() -> None:
         c.execute("UPDATE player_state SET total_coins=0, total_correct=0, "
                   "total_answered=0, best_combo=0, badges='{}', "
                   "owned_cosmetics='[]', equipped_cosmetics='{}', "
-                  "grammar_unlock_all=0, gems=0, equipped_rod='wood' WHERE id=1")
+                  "grammar_unlock_all=0, gems=0, equipped_rod='wood', wrong_streak=0 WHERE id=1")
 
 
 # ============== 分解游戏 (chai-kuang) ==============

@@ -137,7 +137,8 @@ def test_reading_progress_is_separate_from_grammar(client):
 def test_correct_answer_counts_today_without_coins(client):
     data = _answer(client, "R5A-0", "C")
     assert data == {"correct": True, "expected": "C", "perfect": True,
-                    "today_done": 1, "daily_target_reached": False}
+                    "today_done": 1, "daily_target_reached": False,
+                    "coins_lost": 0, "gems_lost": 0, "loss_doubled": False}
     state = client.get("/api/state").json()
     assert state["total_coins"] == 0  # 阅读闯关不发金币
     assert state["today_done"] == 1 and state["total_correct"] == 1

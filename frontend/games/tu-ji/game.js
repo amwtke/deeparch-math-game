@@ -26,6 +26,7 @@ const WALK = 8.5, JUMP = 10.5, GRAVITY = 24, EYE = 2.1, BODY = .6; // 走路速�
 const MOUSE = .0023, SWIPE = .0052, STICK = [2.7, 1.5]; // 鼠标、手指划屏、瞄准圆盘的快慢 (圆盘是每秒转多少:左右、上下)
 const SENSE = { mouse: 1.3, touch: 1.2 }, SENSE_KEY = 'tu-ji-sense'; // 设置里的灵敏度 1–10 档,5 档是上面的原速,每差一档快慢差这么多倍;只记在这台设备的浏览器里
 const ASSIST = { mouse: 8, touch: 26 }, STICKY = .42;  // 帮忙瞄准:准星离怪多少像素以内就算瞄到;圆盘瞄到怪时转得慢一点
+const WALK_MAX = 30, WALK_FIRST = 45, RING = 6, NAG = 40; // 不能闲逛:赶路最多几秒 (第一段刚学操作,久一点),到时间直接传送;做题时只能在多大的光圈里走;多久没打对就提醒点“帮帮我”
 const AUTO = .2;                               // 平板上瞄到小怪自动开枪,隔几秒一发;举答案的机器人不会自动打
 const rand = n => Math.floor(Math.random() * n), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = rand(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const ease = k => k < .5 ? 2 * k * k : 1 - (2 - 2 * k) ** 2 / 2;
@@ -83,6 +84,7 @@ const light = (color, o) => new THREE.MeshBasicMaterial({ color, transparent: tr
 const gates = GATES.map(d => { const m = add(new THREE.Mesh(new THREE.PlaneGeometry(10.4, 7.4), new THREE.MeshBasicMaterial({ map: KIT.GATE, transparent: true, side: THREE.DoubleSide, depthWrite: false }))); m.position.set(d.x, 3.7, d.z); m.rotation.y = d.r; return { ...d, m, open: 0 }; }); // 能量门:打完这个战场才开
 const beacon = add(new THREE.Mesh(new THREE.CylinderGeometry(.9, .9, 60, 8, 1, true), light('#5cf0ff', .4))); beacon.visible = false; // 下一个战场的光柱
 const mark = add(new THREE.Mesh(new THREE.RingGeometry(1.7, 2.1, 20).rotateX(-Math.PI / 2), light('#ff5d2e', .9))); mark.visible = false; // 魔王的石头要落在哪
+const zone = add(new THREE.Mesh(new THREE.CylinderGeometry(RING + BODY, RING + BODY, 1.6, 40, 1, true), light('#5cf0ff', .2))); zone.visible = false; // 做题时走不出去的光圈
 
 /* ---------- 枪 ---------- */
 const GLOWS = ['#4de8ff', '#c07bff', '#ffd24a'], gunLit = new THREE.MeshBasicMaterial({ color: GLOWS[0] }), guns = {};
@@ -133,20 +135,20 @@ const V = () => new THREE.Vector3(), A = V(), B = V(), M4 = new THREE.Matrix4(),
 const M = () => MODES[g.mode], isAbs = () => !!M().set, per = () => M().per || PER, bossN = () => M().boss || BOSS, total = () => per() * 4 + bossN();
 const arena = () => ARENAS[g.stop], busy = () => !['demo', 'end'].includes(g.phase) && !g.paused && !g.card, flat = (x, z) => Math.hypot(x - pl.x, z - pl.z);
 
-function clear() { for (const m of g.mobs) scene.remove(m.o); g.mobs = []; for (const s of shots.splice(0)) scene.remove(s.o); $.signs.innerHTML = ''; mark.visible = beacon.visible = false; if (boss) { scene.remove(boss.g); boss = null; } }
+function clear() { for (const m of g.mobs) scene.remove(m.o); g.mobs = []; for (const s of shots.splice(0)) scene.remove(s.o); $.signs.innerHTML = ''; mark.visible = beacon.visible = zone.visible = false; if (boss) { scene.remove(boss.g); boss = null; } }
 function show(what) { $.menu.hidden = what !== 'menu'; $.end.hidden = what !== 'end'; $.top.hidden = $.guns.hidden = what !== 'play'; $.pad.hidden = what !== 'play' || !touch; $.keys.hidden = what !== 'play'; $.quiz.hidden = true; g.card = false; $.shout.classList.remove('tj-go'); $.mud.innerHTML = ''; root.classList.toggle('tj-play', what === 'play'); root.classList.toggle('tj-touch', touch); }
 function place(s) { const p = at(s), q = at(s + 6); Object.assign(pl, { x: p.x, y: 0, z: p.z, vx: 0, vy: 0, vz: 0, pitch: 0, yaw: Math.atan2(p.x - q.x, p.z - q.z) }); }
 function start(mode) {
-  clear(); g.mode = mode; Object.assign(g, { stop: 0, q: null, paused: false, power: 1, rockets: 1, kills: 0, asked: 0, done: 0, streak: 0, right: 0, first: 0, combo: 0, best: 0, coins: 0, pool: [], seen: new Set(), wrongs: new Map(), lastAgain: false, last: null, bossLeft: bossN(), left: 0, moved: 0, turned: 0 });
+  clear(); g.mode = mode; Object.assign(g, { stop: 0, q: null, paused: false, power: 1, rockets: 1, kills: 0, asked: 0, done: 0, streak: 0, right: 0, first: 0, combo: 0, best: 0, coins: 0, lost: [0, 0], pool: [], seen: new Set(), wrongs: new Map(), lastAgain: false, last: null, bossLeft: bossN(), left: 0, moved: 0, turned: 0 });
   for (const d of gates) { d.open = 0; d.m.visible = true; } place(5); show('play'); tips(); shout('出发！'); go('walk'); grab(); ui();
 }
 function menu() { clear(); letGo(); Object.assign(g, { phase: 'demo', t: 0, stop: 0, q: null, paused: false, mode: 'easy' }); place(12); show('menu'); stages(false); for (const i of [0, 1, 2]) spawnBot('', i, V().set(pl.x - Math.sin(pl.yaw) * 11 + (i - 1) * 4, .3, pl.z - Math.cos(pl.yaw) * 11)); ui(); }
 function tips() { $.keys.innerHTML = touch ? '' : '<b>W A S D</b> 走路　<b>鼠标</b> 瞄准　<b>左键</b> 开火，按住连发<br><b>右键</b> 放火箭　<b>空格</b> 跳　<b>E</b> 帮帮我　<b>Esc</b> 休息'; $.keys.hidden = touch; }
 function go(phase) {
   g.phase = phase; g.t = 0; const a = arena();
-  if (phase === 'walk') { loot(); beacon.position.set(a.x, 28, a.z); }
-  if (phase === 'ask') { g.left--; ask(); }
-  if (phase === 'fight') { [g.wave, g.gap] = FIGHT[g.stop]; g.next = .4; shout(touch ? '小怪来了，瞄准它们！' : '小怪来了，按住连发！'); }
+  g.said = 0; zone.visible = phase === 'ask'; if (phase === 'walk') { loot(); beacon.position.set(a.x, 28, a.z); }
+  if (phase === 'ask') { g.left--; for (const m of g.mobs) if (m.K?.still) { burst(mid(m), 5, ['#5cf0ff', '#fff'], 3, .14); m.dead = true; scene.remove(m.o); } zone.position.set(pl.x, pl.y + .8, pl.z); ask(); } // 做题的时候身边没有别的东西可打
+  if (phase === 'fight') { props(); [g.wave, g.gap] = FIGHT[g.stop]; g.next = .4; shout(touch ? '小怪来了，瞄准它们！' : '小怪来了，按住连发！'); }
   if (phase === 'rise') { boss = KIT.makeBoss(); const [x, z] = a.boss; boss.x = x; boss.z = z; boss.r = 5.4; boss.g.position.set(x, -18, z); boss.g.scale.setScalar(1.4); boss.g.rotation.y = Math.atan2(pl.x - x, pl.z - z); scene.add(boss.g); boss.hurt = 0; shout('岩浆魔王来了！'); SFX.roar(); }
   if (phase === 'rocks') { g.wave = 5; g.gap = 1; g.next = .5; shout('打碎石头，或者躲开！'); }
   if (phase === 'die') { shout('打倒它！'); SFX.roar(); }
@@ -183,7 +185,7 @@ async function answer(m) { // 打中了举答案的机器人
   try { [r] = await Promise.all([judge(q, m.text), new Promise(f => setTimeout(f, 90))]); } catch (e) { console.error('判题失败', e); q.busy = false; if (!off.signal.aborted && g.q === q) { m.sign.classList.remove('tf-aim'); q.note = '连不上服务器，再打一次试试'; ui(); } return; }
   q.busy = false; if (off.signal.aborted || g.q !== q) return; q.note = ''; m.sign.classList.remove('tf-aim');
   if (!r.correct) {
-    g.combo = 0; m.no = true; m.shake = .5; q.misses++; q.helped = true; m.sign.classList.add('tf-no'); ring(mid(m), '#8fe6ff', 2.6); flash(mid(m), '#6fd8ff', 3.4); SFX.shield(); window.Audio?.wrong?.();
+    g.lost[0] += r.coins_lost || 0; g.lost[1] += r.gems_lost || 0; g.combo = 0; m.no = true; m.shake = .5; q.misses++; q.helped = true; m.sign.classList.add('tf-no'); ring(mid(m), '#8fe6ff', 2.6); flash(mid(m), '#6fd8ff', 3.4); SFX.shield(); window.Audio?.wrong?.();
     const w = g.wrongs.get(q.id) || { base: q.base, times: 0 }; w.times++; w.ok = false; w.due = g.asked + AGAIN; g.wrongs.set(q.id, w); ui(); return;
   }
   g.combo = r.new_combo ?? g.combo + 1; g.coins += r.coins_earned || 0; q.coins = (q.coins || 0) + (r.coins_earned || 0); q.found.push(m.text); kill(m, 1.5);
@@ -199,7 +201,13 @@ function solved(q) {
 }
 
 /* ---------- 走路 ---------- */
-const wall = (x, z, y) => { for (const i of [-BODY, BODY]) for (const j of [-BODY, BODY]) if (height(x + i, z + j) > y + .35) return true; if (boss && Math.hypot(x - boss.x, z - boss.z) < boss.r) return true;
+const reach = a => a.r - (a.boss ? 9 : 4); // 离战场中心多近算走到了
+function fenced(x, z) { // 做题时走不出光圈,做题、打怪时走不出战场。已经在外面的话,往回走不拦
+  const a = arena(), out = (cx, cz, r) => { const d = Math.hypot(x - cx, z - cz); return d > r && d > flat(cx, cz); };
+  if (g.phase === 'ask' && out(zone.position.x, zone.position.z, RING)) { if (!g.q?.solved && time - (g.bump ?? -9) > 4) { g.bump = time; shout('打对答案，才能往前走！'); } return true; }
+  return ['ask', 'fight', 'rocks'].includes(g.phase) && out(a.x, a.z, a.r);
+}
+const wall = (x, z, y) => { if (fenced(x, z)) return true;  for (const i of [-BODY, BODY]) for (const j of [-BODY, BODY]) if (height(x + i, z + j) > y + .35) return true; if (boss && Math.hypot(x - boss.x, z - boss.z) < boss.r) return true;
   return gates.some(d => { if (d.open >= 1) return false; const a = x - d.x, b = z - d.z, k = a * d.tx + b * d.tz; return k > -.9 && k < 4 && Math.hypot(a, b) < 9; }); };
 function walk(dt) {
   const K = (...c) => c.some(k => keys.has(k)) ? 1 : 0; let f = K('KeyW', 'ArrowUp') - K('KeyS', 'ArrowDown') - sticks.move.y, r = K('KeyD') - K('KeyA') + sticks.move.x; const n = Math.hypot(f, r); if (n > 1) { f /= n; r /= n; }
@@ -228,11 +236,11 @@ function botSpots(n) { // 机器人站在哪:在玩家前面排成扇形,不能�
     const good = L.filter(p => p.y < 5 && Math.hypot(p.x - a.x, p.z - a.z) < a.r && (!boss || Math.hypot(p.x - boss.x, p.z - boss.z) > 6.5) && clear(p)).length; if (good === n) return L; if (good > most) { most = good; best = L; }
   } for (const p of best) for (let k = 0; k < 4 && !clear(p); k++) p.y += 1; return best; // 实在没有好位置,就飞高一点
 }
-function loot() { // 路上和战场里随便打的箱子、炸药桶、水晶。走过去碰到也算
+const one = (x, z) => { if (height(x, z) || flat(x, z) < 5) return; const kind = ['crate', 'crate', 'tnt', 'gem', 'gem'][rand(5)], K = MOBS[kind], m = put(K.make(), { K, kind, r: K.r, hp: K.hp }); m.o.position.set(x, K.fly ? 1.8 + Math.random() * 2 : 0, z); m.o.rotation.y = Math.random() * .8 - .4; };
+function props() { const a = arena(); for (let i = 0; i < 5; i++) { const w = Math.random() * 6.28, r = 4 + Math.random() * (a.r - 6); one(a.x + Math.cos(w) * r, a.z + Math.sin(w) * r); } } // 打小怪的时候,战场里也放几个
+function loot() { // 路上随便打的箱子、炸药桶、水晶。走过去碰到也算
   const a = arena(), prev = ARENAS[g.stop - 1], from = prev ? prev.s + prev.r : 12;
-  const one = (x, z) => { if (height(x, z) || flat(x, z) < 5) return; const kind = ['crate', 'crate', 'tnt', 'gem', 'gem'][rand(5)], K = MOBS[kind], m = put(K.make(), { K, kind, r: K.r, hp: K.hp }); m.o.position.set(x, K.fly ? 1.8 + Math.random() * 2 : 0, z); m.o.rotation.y = Math.random() * .8 - .4; };
   for (let s = from; s < a.s - a.r; s += 4) { const p = at(s), q = at(s + 1), l = Math.hypot(q.x - p.x, q.z - p.z) || 1, x = (rand(2) ? 1 : -1) * (1.6 + Math.random() * 2.2); one(p.x - (q.z - p.z) / l * x, p.z + (q.x - p.x) / l * x); }
-  for (let i = 0; i < 5; i++) { const w = Math.random() * 6.28, r = 4 + Math.random() * (a.r - 6); if (!a.boss || i < 2) one(a.x + Math.cos(w) * r, a.z + Math.sin(w) * r); }
 }
 function rush() { // 小怪从地里、天上冒出来,大多在玩家前面
   const w = g.wave, a = arena(), kind = g.stop > 0 && w % 6 === 3 ? 'brute' : Math.random() < .42 ? 'drone' : 'slime', K = MOBS[kind]; let x = 0, z = 0, n = 0;
@@ -296,8 +304,12 @@ function step(dt) {
   for (const s of shots) { s.t += dt / s.len; if (s.m && !s.m.dead) s.to.copy(mid(s.m)); s.o.position.lerpVectors(s.from, s.to, Math.min(1, s.t)); if (s.t >= 1) { s.gone = true; land(s); } } for (let i = shots.length; i--;) if (shots[i].gone) shots.splice(i, 1);
   for (const d of gates) if (d.open > 0 && d.open < 1) { d.open = Math.min(1, d.open + dt * 1.4); d.m.position.y = 3.7 - d.open * 7.6; if (d.open >= 1) d.m.visible = false; }
   const live = () => g.mobs.some(m => !m.dead && !m.bot && !m.scrap && !m.K.still);
-  if (g.phase === 'walk') { const a = arena(); if (flat(a.x, a.z) < a.r - (a.boss ? 9 : 4)) arrive(); }
-  else if (g.phase === 'ask') { if (g.q.solved && g.t > g.q.rest) { g.q = null; ui(); arrive(); } }
+  if (g.phase === 'walk') {
+    const a = arena(), left = (g.stop ? WALK_MAX : WALK_FIRST) - g.t;
+    if (left <= 0) { place(a.s - reach(a) + 1.5); pl.y = height(pl.x, pl.z); aimCam(); SFX.gate(); shout('传送！'); arrive(); }
+    else if (flat(a.x, a.z) < reach(a)) arrive(); else if (left < 5 && g.said < 2) { g.said = 2; shout('5 秒后传送！'); } else if (left < 15 && g.said < 1) { g.said = 1; shout('跟着光柱，快走！'); }
+  }
+  else if (g.phase === 'ask') { if (g.q.solved) { if (g.t > g.q.rest) { g.q = null; ui(); arrive(); } } else if (g.t > NAG * (g.said + 1)) { g.said++; shout('想不出来？点“帮帮我”'); } }
   else if (g.phase === 'fight' || g.phase === 'rocks') { if (g.wave > 0 && (g.next -= dt) <= 0) { if (boss) throwRock(); else rush(); g.wave--; g.next = g.gap; } g.over = g.phase === 'fight' && g.t > FIGHT_MAX; if (g.over) g.wave = 0; if (g.wave <= 0 && !live()) { g.over = false; arrive(); } }
   else if (g.phase === 'rise') { boss.g.position.y = -18 * (1 - ease(Math.min(1, g.t / 2))); if (g.t < 2) { jolt(.12); if (Math.random() < dt * 14) burst(A.set(boss.x + (Math.random() - .5) * 9, .3, boss.z + (Math.random() - .5) * 9), 6, ['#d98a4a', '#8f3a2a', '#ff7a1a'], 7, .4); } if (g.t > 2.8) arrive(); }
   else if (g.phase === 'die') { const n = Math.floor(g.t / .32); if (n !== g.pops && g.t < 2.4) { g.pops = n; boom(A.set(boss.x + (Math.random() - .5) * 7, 2 + Math.random() * 9, boss.z + (Math.random() - .5) * 5), 1.6); } boss.g.rotation.z = Math.sin(g.t * 30) * .03; boss.g.position.y = -Math.max(0, g.t - 1.2) * 3; if (g.t > 2.6 && boss.g.visible) { boss.g.visible = false; boom(A.set(boss.x, 5, boss.z), 4, ['#ffd84a', '#ff7a1a', '#fff', '#5cf0ff', '#ff5cc8']); } if (g.t > 4) arrive(); }
@@ -310,7 +322,7 @@ function pose() { // 枪拿在手里的样子
 }
 function look(dt) { // 镜头、枪、光效,不影响玩法
   time += dt; if (g.phase === 'demo') pl.yaw += Math.sin(time * .25) * dt * .03; aimCam(); shake = Math.max(0, shake - dt * .9); if (shake) { cam.rotation.z = Math.sin(time * 61) * shake * .12; cam.rotation.x += Math.sin(time * 73) * shake * .1; } if (!calm && pl.floor) cam.position.y += Math.abs(Math.sin(pl.pace * .92)) * .07 * clamp(Math.hypot(pl.vx, pl.vz) / WALK, 0, 1);
-  sky.position.copy(cam.position); ball.position.set(cam.position.x + 30, 36, cam.position.z - 350); ball.lookAt(cam.position); halo.position.copy(ball.position).setZ(ball.position.z + 2); beacon.material.opacity = .32 + Math.sin(time * 3) * .1; KIT.GATE.offset.y = -time * .12;
+  sky.position.copy(cam.position); ball.position.set(cam.position.x + 30, 36, cam.position.z - 350); ball.lookAt(cam.position); halo.position.copy(ball.position).setZ(ball.position.z + 2); if (zone.visible) zone.material.opacity = .12 + .5 * clamp((flat(zone.position.x, zone.position.z) - RING + 2.5) / 2.5, 0, 1); beacon.material.opacity = .32 + Math.sin(time * 3) * .1; KIT.GATE.offset.y = -time * .12;
   hand.kick = Math.max(0, hand.kick - dt * 8); hand.swap = Math.max(0, hand.swap - dt * 4); hand.flash = Math.max(0, hand.flash - dt * 13); const had = hand.rocket > 0; hand.rocket = Math.max(0, hand.rocket - dt); if (had && !hand.rocket) hand.swap = .7; const G = pose(), name = hand.rocket > 0 ? 'rocket' : 'beam';
   if (guns.beam.extra) guns.beam.extra.visible = g.power > 1; gunLit.color.set(GLOWS[g.power - 1]); muzzle.visible = G.visible && hand.flash > 0; if (muzzle.visible) { muzzle.position.set(0, 0, -GUNS[name].tip).applyEuler(G.rotation).multiplyScalar(G.scale.x).add(G.position); muzzle.material.color.set(name === 'rocket' ? '#ffb45c' : GLOWS[g.power - 1]); muzzle.material.opacity = hand.flash; muzzle.scale.setScalar(.35 + .35 * hand.flash); }
   bit.forEach((p, i) => { if (p.t > 0) { p.t -= dt / p.life; p.vy -= dt * 17; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.r += dt * 8; if (p.y < .08) { p.y = .08; p.vy *= -.4; p.vx *= .7; p.vz *= .7; } } const s = p.t > 0 ? p.s * Math.min(1, p.t * 2.5) : 0; bits.setMatrixAt(i, M4.compose(A.set(p.x || 0, p.y || 0, p.z || 0), quat.setFromEuler(E.set(p.r || 0, p.r || 0, 0)), B.set(s, s, s))); }); bits.instanceMatrix.needsUpdate = true;
@@ -354,7 +366,7 @@ function help() { // 加法:搬几块过去凑成 10;绝对值:画数轴。和�
 function closeCard() { g.card = false; $.quiz.hidden = true; $.blocks.innerHTML = ''; grab(); }
 function finish() {
   go('end'); clear(); g.q = null; show('end'); letGo(); SFX.up(); const n = g.first >= total() * .85 ? 3 : g.first >= total() * .5 ? 2 : 1, top = [...g.wrongs.values()].filter(w => w.answer).sort((a, b) => b.times - a.times).slice(0, 3);
-  $.stars.textContent = '★'.repeat(n) + '☆'.repeat(3 - n); $.stars.setAttribute('aria-label', `${n} 颗星`); $.etext.classList.toggle('tf-math', isAbs()); $.etext.textContent = `答对 ${g.right} 道题，打飞 ${g.kills} 个目标，最多连对 ${g.best} 题！${g.coins ? `\n金币 +${g.coins}` : ''}${top.length ? '\n再看看：' + top.map(w => w.base.line.replace('{}', w.answer)).join('\n') : ''}`; ui(); $.again.focus();
+  $.stars.textContent = '★'.repeat(n) + '☆'.repeat(3 - n); $.stars.setAttribute('aria-label', `${n} 颗星`); $.etext.classList.toggle('tf-math', isAbs()); $.etext.textContent = `答对 ${g.right} 道题，打飞 ${g.kills} 个目标，最多连对 ${g.best} 题！${g.coins ? `\n金币 +${g.coins}` : ''}${g.lost.some(Boolean) ? `\n选错扣了 ${g.lost[0]} 金币、${g.lost[1]} 宝石` : ''}${top.length ? '\n再看看：' + top.map(w => w.base.line.replace('{}', w.answer)).join('\n') : ''}`; ui(); $.again.focus();
 }
 
 /* ---------- 设置:瞄准的灵敏度 ---------- */

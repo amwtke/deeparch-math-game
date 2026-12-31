@@ -29,6 +29,15 @@ router = APIRouter(prefix="/api")
 
 DAILY_TARGET = 10  # 每日任务目标题数
 
+# 选错要扣的 (家长要求的,所有游戏一样)。连着错两道起加倍,答对就恢复,最少扣到 0
+WRONG_COINS = 5
+WRONG_GEMS = 1
+WRONG_COINS_DECOMPOSE = 1  # 矿石分解答对一题只给 1 金币,所以少扣一点
+
+
+def _settle(*answers: bool, coins: int = WRONG_COINS) -> dict:
+    return db.settle_wrongs(list(answers), coins=coins, gems=WRONG_GEMS)
+
 
 @router.get("/state", response_model=PlayerState)
 def get_state() -> PlayerState:
@@ -59,8 +68,9 @@ def submit_answer(payload: AnswerSubmit) -> AnswerResult:
 
 def _score_math(correct: bool, combo: int, elapsed_ms: int, used_hint: bool) -> dict:
     """数学题判完以后:更新连击、金币、徽章。加法和塔防的乘除法共用。"""
+    loss = _settle(correct)
     if not correct:
-        # 答错:连击清零,不发金币,不查徽章
+        # 答错:连击清零,扣金币和宝石,不查徽章
         db.update_player_state(answered_delta=1)
         state = db.get_player_state()
         return dict(
@@ -70,6 +80,7 @@ def _score_math(correct: bool, combo: int, elapsed_ms: int, used_hint: bool) -> 
             new_badges=[],
             today_done=state["today_done"],
             daily_target_reached=state["today_done"] >= DAILY_TARGET,
+            **loss,
         )
 
     # 答对:算连击、金币、徽章
@@ -179,6 +190,8 @@ def submit_decompose_answer(payload: DecomposeAnswerSubmit) -> DecomposeAnswerRe
         elapsed_ms=payload.elapsed_ms,
     )
 
+    # 只是看一看的题 (observe) 没有对错,不算进连错
+    loss = {} if payload.question_type == "observe" else _settle(correct, coins=WRONG_COINS_DECOMPOSE)
     coins = 1 if correct else 0
     if coins:
         db.update_player_state(coins_delta=coins, correct_delta=1, answered_delta=1)
@@ -200,6 +213,7 @@ def submit_decompose_answer(payload: DecomposeAnswerSubmit) -> DecomposeAnswerRe
         new_badges=new_badges,
         today_done=state["today_done"],
         daily_target_reached=state["today_done"] >= DAILY_TARGET,
+        **loss,
     )
 
 
@@ -317,6 +331,7 @@ def submit_grammar_answer(payload: GrammarAnswerSubmit) -> GrammarAnswerResult:
         correct=correct,
         expected=item["answer"],
         perfect=perfect,
+        **_settle(correct),
         book_count=len(db.get_grammar_book()),
         today_done=state["today_done"],
         daily_target_reached=state["today_done"] >= DAILY_TARGET,
@@ -378,6 +393,7 @@ def submit_grammar_passage(payload: GrammarPassageSubmit) -> GrammarPassageResul
     limit = stage["time_limit"]
     return GrammarPassageResult(
         results=results,
+        **_settle(*(r.correct for r in results)),
         correct_count=n_correct,
         total=total,
         passed=passed,
@@ -445,6 +461,7 @@ def submit_reading_answer(payload: ReadingAnswerSubmit) -> ReadingAnswerResult:
         correct=correct,
         expected=q["answer"],
         perfect=perfect,
+        **_settle(correct),
         today_done=state["today_done"],
         daily_target_reached=state["today_done"] >= DAILY_TARGET,
     )
@@ -503,6 +520,7 @@ def submit_ta_fang_answer(payload: TaFangAnswerSubmit) -> TaFangAnswerResult:
     return TaFangAnswerResult(
         correct=correct,
         right_words=ta_fang.right_words(payload.item_id, payload.user_answer),
+        **({} if payload.typed and not correct else _settle(correct)),  # 自己打整句,对的写法多,怕冤枉,打错不扣
         today_done=state["today_done"],
     )
 
