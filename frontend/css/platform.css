@@ -138,3 +138,12 @@ html.zoomed, html.zoomed * { touch-action: auto !important; }
   border-right-color: #FF8F00;
   border-bottom-color: #FF8F00;
 }
+
+.game-card.red {
+  background: #E53935;
+  border-top-color: #FF8A80;
+  border-left-color: #FF8A80;
+  border-right-color: #8E1616;
+  border-bottom-color: #8E1616;
+  text-shadow: 2px 2px 0 #8E1616;
+}

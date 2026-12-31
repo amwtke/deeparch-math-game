@@ -51,4 +51,12 @@ window.Games = [
     module: 'DiaoYu',
     enabled: true,
   },
+  {
+    id: 'tu-ji',
+    name: '方块突击队',
+    icon: '🚀',
+    color: 'red',
+    module: 'TuJi',
+    enabled: true,
+  },
 ];

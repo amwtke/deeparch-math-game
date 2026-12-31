@@ -1,0 +1,51 @@
+/* === 方块突击队 (tu-ji)。按钮、题目牌、菜单用 ta-fang.css 的 tf- 类,这里只写不一样的 (tj- 前缀) === */
+.tj-root{background:#2a1b52}
+.tj-play .tf-view{cursor:none}.tj-play{touch-action:none;overscroll-behavior:none}
+.tj-root .tf-sign{pointer-events:none;display:grid;place-items:center}.tj-root .tj-lock{background:#ffe45c;outline:4px solid #fff}
+.tj-stat{padding:0 12px;font-size:16px}
+/* 题目牌:深色钢板,亮青色边 */
+.tj-board{background:#1d2233e6;border-color:#5cd9ee #1c5f78 #1c5f78 #5cd9ee}
+.tj-board .tf-sub{color:#bfeefa}
+.tj-board .tf-gap{background:#0d101c;color:#ffd84a;box-shadow:inset 0 0 0 3px #3a90a8}
+.tj-board.tf-ok .tf-gap{background:var(--gold);color:var(--ink);box-shadow:none}
+/* 准星 */
+.tj-aim{position:absolute;left:50%;top:50%;pointer-events:none;display:none}.tj-play .tj-aim{display:block}
+.tj-aim i{position:absolute;left:-22px;top:-22px;width:44px;height:44px;background:linear-gradient(#fff 0 0) 50% 0/4px 12px,linear-gradient(#fff 0 0) 50% 100%/4px 12px,linear-gradient(#fff 0 0) 0 50%/12px 4px,linear-gradient(#fff 0 0) 100% 50%/12px 4px,linear-gradient(#ffd84a 0 0) 50% 50%/4px 4px;background-repeat:no-repeat;filter:drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000)}
+.tj-hit i{animation:tj-hit .16s}@keyframes tj-hit{0%{transform:scale(1.45)}}
+.tj-on i{filter:hue-rotate(0) drop-shadow(0 0 2px #f00) drop-shadow(0 0 4px #ff2d2d) drop-shadow(0 0 1px #000)}
+/* 要找的东西在画面外面 */
+.tj-way{position:absolute;top:50%;margin-top:-34px;font-size:52px;line-height:68px;color:#ffe45c;-webkit-text-stroke:8px var(--ink);paint-order:stroke fill;pointer-events:none;animation:tj-way .7s infinite alternate}.tj-l{left:14px}.tj-r{right:14px;animation-direction:alternate-reverse}
+@keyframes tj-way{to{transform:translateX(-12px)}}
+/* 枪和火箭还有几发 */
+.tj-guns{position:absolute;left:14px;bottom:14px;display:flex;gap:10px;pointer-events:none}.tj-guns span{padding:8px 12px;background:#1d2233d9;color:#bfeefa;font-size:17px;border:3px solid #5cd9ee}.tj-guns b{font-weight:400;color:#ffe45c}.tj-guns span+span{border-color:#ff8a80}.tj-empty .tj-guns span+span{opacity:.5}
+.tj-touch .tj-guns{display:none}
+.tj-keys{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);width:max-content;max-width:94%;padding:10px 18px;background:#1d2233e6;color:#fff;border:3px solid #5cd9ee;text-align:center;font-size:18px;line-height:1.9;pointer-events:none}.tj-keys b{font-weight:400;color:#ffe45c}
+.tj-rest{position:absolute;inset:0;z-index:4;background:#160f2bb8}.tj-rest [data-e]{position:absolute;inset:0;width:100%;border:0;background:none;color:#fff;font:inherit;cursor:pointer;display:grid;place-content:center;gap:10px;font-size:22px}.tj-rest .tf-btn{position:absolute;left:50%;top:calc(50% + 72px);width:120px;margin-left:-60px;font-size:21px}
+/* 设置:灵敏度滑条 */
+.tj-set{z-index:5}.tj-name{font-size:26px;margin:4px 0}.tj-name b{font-weight:400;display:inline-block;min-width:2.2em;padding:4px 0;margin-left:6px;background:#1d2233;color:#ffd84a}
+.tj-slide{width:min(440px,100%);display:flex;align-items:center;gap:14px}.tj-slide .tf-btn{flex:none;width:56px;height:56px;padding:0;font-size:26px}
+.tj-slide input{-webkit-appearance:none;appearance:none;flex:1;min-width:0;width:0;height:56px;margin:0;background:linear-gradient(#1d2233 0 0) 50%/100% 16px no-repeat;cursor:pointer;touch-action:none}
+.tj-slide input::-webkit-slider-thumb{-webkit-appearance:none;width:34px;height:48px;background:#5cd9ee;border:4px solid;border-color:#d8fbff #1c5f78 #1c5f78 #d8fbff;box-shadow:0 0 0 3px var(--ink);border-radius:0}.tj-slide input::-moz-range-thumb{width:28px;height:42px;background:#5cd9ee;border:4px solid #d8fbff;box-shadow:0 0 0 3px var(--ink);border-radius:0}
+.tj-ends{width:min(440px,100%);display:flex;justify-content:space-between;padding:0 78px;margin:-8px 0 6px;font-size:18px}.tj-rest b{font-weight:400;font-size:52px}
+/* 平板:左边圆盘走路,右边圆盘瞄准 */
+.tj-pad{--d:158px;--b:88px;position:absolute;inset:0;pointer-events:none}
+.tj-stick{position:absolute;bottom:22px;width:var(--d);height:var(--d);border-radius:50%;background:#1d223380;border:4px solid #ffffffb0;box-shadow:0 0 0 3px #2c243380;pointer-events:auto;touch-action:none}.tj-stick::before{content:"";position:absolute;inset:-22px;border-radius:50%}
+.tj-stick i{position:absolute;left:50%;top:50%;width:46%;height:46%;margin:-23%;border-radius:50%;background:#5cd9ee;border:4px solid #d8fbff;box-shadow:0 0 0 3px var(--ink);pointer-events:none}.tj-stick span{position:absolute;left:0;right:0;top:50%;margin-top:-.6em;text-align:center;font-size:24px;line-height:1.2;color:var(--ink);pointer-events:none}.tj-right i{background:#ffb03b;border-color:#ffe9c4}
+.tj-left{left:22px}.tj-right{right:22px}
+.tj-act{position:absolute;width:var(--b);height:var(--b);border-radius:50%;font:inherit;font-size:21px;line-height:1.1;color:#fff;text-shadow:2px 2px 0 #0007;border:4px solid #ffffffc0;box-shadow:0 0 0 3px var(--ink);pointer-events:auto;touch-action:none;padding:0;background:#e53935d9}.tj-act:active{transform:scale(.92)}.tj-act small{display:block;font-size:16px}
+.tj-f1{left:calc(22px + var(--d)*.32);bottom:calc(46px + var(--d))}.tj-f2{right:calc(46px + var(--d));bottom:30px}
+.tj-boom{background:#f57c00d9;right:calc(30px + var(--d)*.86);bottom:calc(20px + var(--d)*.84);--b:76px}.tj-jump{background:#2a97cfd9;right:calc(22px + var(--d)*.2);bottom:calc(46px + var(--d));--b:76px}.tj-empty .tj-boom{opacity:.5}
+/* 大字:连对几题、小怪来了 */
+.tj-shout{position:absolute;left:0;right:0;top:62%;text-align:center;pointer-events:none;opacity:0;font-size:clamp(26px,5vw,46px);color:#ffe45c;-webkit-text-stroke:8px var(--ink);paint-order:stroke fill}
+.tj-go{animation:tj-shout 1.7s}@keyframes tj-shout{0%{opacity:0;transform:scale(1.7)}12%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0;transform:translateY(-24px)}}
+/* 魔王的护甲,打对一题少一格 */
+.tj-boss{position:absolute;left:50%;transform:translateX(-50%);top:16px;display:grid;justify-items:center;gap:4px;color:#ffb03b;-webkit-text-stroke:4px var(--ink);paint-order:stroke fill;pointer-events:none}
+.tj-boss b{font-weight:400;font-size:17px;line-height:1}.tj-boss span{display:flex;gap:5px;min-height:14px}.tj-boss i{width:34px;height:14px;background:#ff5d2e;border:3px solid;border-color:#ffb03b #8e1616 #8e1616 #ffb03b;box-shadow:0 0 0 2px var(--ink)}
+/* 糊在屏幕上的泥 */
+.tj-mud{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.tj-mud i{position:absolute;width:22px;height:22px;margin:-11px;background:#6fae3a;box-shadow:22px 0 #6fae3a,-22px 0 #5f9a30,0 22px #5f9a30,0 -22px #7fc046,22px 22px #6fae3a,-22px -22px #6fae3a,44px 0 #5f9a30,0 44px #6fae3a,-44px 22px #7fc046,22px -44px #5f9a30,0 66px #5f9a30,66px -22px #6fae3a;animation:tj-mud 1.5s forwards;scale:var(--k)}
+@keyframes tj-mud{0%{transform:scale(.3)}12%{transform:scale(1.25)}20%{transform:none}60%{opacity:1}100%{opacity:0;transform:translateY(60px)}}
+.tj-stars{font-size:64px;line-height:1;margin-bottom:14px;color:#ffd84a;-webkit-text-stroke:8px var(--ink);paint-order:stroke fill}
+@media(max-width:760px){.tj-stat{font-size:14px;padding:0 8px}.tj-boss{top:180px}.tj-pad{--d:124px;--b:70px}.tj-stick{bottom:14px}.tj-left{left:12px}.tj-right{right:12px}.tj-f1{left:26px;bottom:calc(30px + var(--d))}.tj-f2{right:calc(50% - 35px);bottom:20px}.tj-boom{--b:64px;right:calc(var(--d)*.86);bottom:calc(20px + var(--d)*.9)}.tj-jump{--b:64px;right:14px;bottom:calc(30px + var(--d))}.tj-act{font-size:18px}}
+@media(max-height:480px){.tj-pad{--d:122px;--b:68px}.tj-stick{bottom:14px}.tj-f1{bottom:calc(24px + var(--d));left:40px}.tj-f2{right:calc(36px + var(--d));bottom:16px}.tj-boom{--b:60px;right:calc(26px + var(--d)*.9);bottom:calc(14px + var(--d)*.8)}.tj-jump{--b:60px;bottom:calc(24px + var(--d))}.tj-act{font-size:17px}.tj-keys{bottom:12px;font-size:15px;line-height:1.6}.tj-boss{top:12px}.tj-boss i{width:22px}}
+@media(prefers-reduced-motion:reduce){.tj-hit i{animation:none}.tj-go{animation-timing-function:steps(1)}}
