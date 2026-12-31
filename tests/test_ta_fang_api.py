@@ -78,7 +78,8 @@ def test_meaning_and_reading_questions_are_judged_without_the_book(client):
     def answer(text):
         return client.post("/api/ta-fang/answer", json={
             "item_id": "U7W-0", "user_answer": text, "elapsed_ms": 3000}).json()
-    assert answer("生日礼物") == {"correct": False, "right_words": 0, "today_done": 1}
+    assert answer("生日礼物") == {"correct": False, "right_words": 0, "today_done": 1,
+                               "coins_lost": 0, "gems_lost": 0, "loss_doubled": False}  # 本来就是 0,没得扣
     assert answer("庆祝活动")["correct"] is True
     assert client.get("/api/grammar/progress").json()["book"] == []
     assert client.get("/api/state").json()["total_coins"] == 0

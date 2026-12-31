@@ -16,7 +16,9 @@ async function apiPost(path, body) {
     body: JSON.stringify(body || {}),
   });
   if (!res.ok) throw new Error(`POST ${path} 失败: ${res.status}`);
-  return res.json();
+  const data = await res.json();
+  if ('coins_lost' in data) window.Platform?.showLoss?.(data);  // 判题结果:答错扣了东西就提示,每个游戏都一样
+  return data;
 }
 
 const Api = {

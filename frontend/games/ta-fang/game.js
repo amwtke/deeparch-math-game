@@ -558,7 +558,7 @@ async function send() {
   if (!text) { q.tip = typed ? '先把句子打出来' : '先点下面的词块'; ui(); return; }
   if (q.tried.has(plain(text))) { q.tip = '改一改再发射！' + q.why; SFX.no(); ui(); return; } // 错的句子没改就再点:不提交,免得连点记成好多道错题
   q.busy = true; let r;
-  try { r = await window.Api.submitTaFangAnswer({ item_id: q.it.id, user_answer: text, helped: q.helped, elapsed_ms: Math.round(performance.now() - q.since) }); } catch (e) { console.error('判题失败', e); q.busy = false; if (!off.signal.aborted) { q.tip = '连不上服务器，再点一次试试'; ui(); } return; }
+  try { r = await window.Api.submitTaFangAnswer({ item_id: q.it.id, user_answer: text, helped: q.helped, typed, elapsed_ms: Math.round(performance.now() - q.since) }); } catch (e) { console.error('判题失败', e); q.busy = false; if (!off.signal.aborted) { q.tip = '连不上服务器，再点一次试试'; ui(); } return; }
   q.busy = false; if (off.signal.aborted || q.solved || m.gone) return;
   if (r.correct) {
     m.text = text; if (typed) { $.type.blur(); game.boost = TYPE_BOOST; }

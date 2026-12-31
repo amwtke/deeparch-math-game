@@ -1,6 +1,6 @@
 // === 游戏平台 ===
 // 管 topbar、首页游戏网格、游戏挂载/卸载。
-// 全局对象:window.Platform = { init, enterGame, exit, refreshTopbar, playerState }
+// 全局对象:window.Platform = { init, enterGame, exit, refreshTopbar, showLoss, playerState }
 
 (function () {
   const { el } = window.Render || {};
@@ -152,6 +152,18 @@
       await this.refreshTopbar();
       // 同时把主页角色重新画一遍(装备可能变了)
       renderHome();
+    },
+
+    // 答错扣了金币、宝石:屏幕中间弹一下。api.js 每次拿到判题结果都会调,没扣就只收掉上一次的提示
+    showLoss({ coins_lost, gems_lost, loss_doubled }) {
+      document.querySelector('.loss-pop')?.remove();
+      if (!coins_lost && !gems_lost) return;
+      const pop = el('div', { class: 'loss-pop', role: 'status' }, [
+        el('div', { class: 'loss-row' }, [coins_lost && `-${coins_lost} 💰`, gems_lost && `-${gems_lost} 💎`].filter(Boolean).join('　')),
+        loss_doubled ? el('div', { class: 'loss-note' }, '连着错，加倍扣！看清楚再选') : null,
+      ]);
+      document.body.appendChild(pop);
+      setTimeout(() => pop.remove(), loss_doubled ? 2400 : 1600);
     },
 
     async refreshTopbar() {
