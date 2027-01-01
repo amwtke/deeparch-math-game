@@ -9,6 +9,7 @@ __pycache__/
 # Database
 data/*.db
 data/*.db-journal
+data/players/
 
 # IDE
 .vscode/

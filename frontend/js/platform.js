@@ -1,6 +1,6 @@
 // === 游戏平台 ===
 // 管 topbar、首页游戏网格、游戏挂载/卸载。
-// 全局对象:window.Platform = { init, enterGame, exit, refreshTopbar, showLoss, playerState }
+// 全局对象:window.Platform = { init, enterGame, exit, refreshTopbar, showLoss, playerState, account }
 
 (function () {
   const { el } = window.Render || {};
@@ -64,8 +64,25 @@
       grid.appendChild(card);
     });
     right.appendChild(grid);
-    right.appendChild(el('a', { class: 'parent-link', href: '/dashboard' },
-      '👨‍👩‍👧 家长仪表盘'));
+    // 最下面一行:家长仪表盘 + 现在是谁在玩。换人要再输密码,所以先问一句,免得孩子点错
+    const foot = el('div', { class: 'home-foot' }, [
+      el('a', { class: 'parent-link', href: '/dashboard' }, '👨‍👩‍👧 家长仪表盘'),
+    ]);
+    right.appendChild(foot);
+    const account = window.Platform.account;
+    if (account) {
+      foot.appendChild(el('div', { class: 'account-row' }, [
+        el('span', { class: 'account-name' }, '👤 ' + account.username),
+        el('button', {
+          class: 'account-switch',
+          onclick: async () => {
+            if (!confirm('要换一个人玩吗？\n换了以后要再输名字和密码。')) return;
+            try { await Api.logout(); } catch (e) { console.error('logout failed', e); }
+            location.replace('/login');
+          },
+        }, '换人'),
+      ]));
+    }
 
     wrap.appendChild(right);
     homeEl.appendChild(wrap);
@@ -74,6 +91,7 @@
   // ---- public API ----
   window.Platform = {
     playerState: null,
+    account: null,   // { username },登录的是谁
 
     async init() {
       const root = document.getElementById('app');
@@ -86,7 +104,8 @@
       root.appendChild(gameHostEl);
 
       try {
-        window.Platform.playerState = await Api.getState();
+        [window.Platform.playerState, window.Platform.account] =
+          await Promise.all([Api.getState(), Api.me().catch(() => null)]);  // 名字拿不到不连累金币
       } catch (e) {
         console.error('getState failed', e);
         window.Platform.playerState = null;

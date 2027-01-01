@@ -1,5 +1,5 @@
 /* === 家长仪表盘 - 清爽现代风,跟游戏区分开 === */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap');
+@import url('/fonts/fonts.css');
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -142,3 +142,25 @@ h1 {
 @media (max-width: 768px) {
   .two-col { grid-template-columns: 1fr; }
 }
+
+/* === 账号: 改密码、退出 === */
+.header-actions { display: flex; gap: 8px; }
+a.refresh-btn { text-decoration: none; display: inline-block; }
+.refresh-btn.plain { background: white; color: #495057; border: 1px solid #CED4DA; }
+.refresh-btn.plain:hover { background: #F1F3F5; }
+.account { margin-top: 24px; }
+.account-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.account-form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #6C757D; }
+.account-form input {
+  width: 220px;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 16px;
+  color: #212529;
+  border: 1px solid #CED4DA;
+  border-radius: 6px;
+}
+.account-form input:focus { outline: 2px solid #74C0FC; border-color: #74C0FC; }
+.account-note { min-height: 21px; margin-top: 10px; font-size: 14px; }
+.account-note.ok { color: #2E7D32; }
+.account-note.bad { color: #C62828; }

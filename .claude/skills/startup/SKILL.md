@@ -30,7 +30,7 @@ description: Use when launching the math-adventure server for actual play on the
 **Claude Code 执行注意**: 这是长跑前台进程,跑 Bash 工具时必须 `run_in_background: true`。启动后:
 
 1. 等约 2 秒让 uvicorn 起来
-2. `curl -sf http://localhost:8000/api/state >/dev/null` 验证服务在听
+2. `curl -sf http://localhost:8000/login >/dev/null` 验证服务在听 (`/api/state` 现在要登录,没登录回 401)
 3. 把三个 URL 报给用户
 
 停止服务器: 用户终端按 Ctrl+C,或者让 Claude 用 KillShell 杀对应的后台进程。

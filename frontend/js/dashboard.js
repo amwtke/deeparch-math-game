@@ -9,6 +9,7 @@ async function loadDashboard() {
     renderDailyChart(stats.daily);
     renderWrongTable(stats.wrong_top);
   } catch (e) {
+    if (e.login) return;  // 登录过期,api.js 已经在跳登录页了
     document.body.innerHTML = '<div style="padding:40px;text-align:center;">'
       + '后端连接失败: ' + e.message + '</div>';
   }
@@ -125,6 +126,49 @@ function renderWrongTable(wrong) {
   container.appendChild(table);
 }
 
-document.getElementById('refresh-btn').addEventListener('click', loadDashboard);
+// ---- 账号: 是谁的数据、改密码、退出 ----
+
+Api.me().then(account => {
+  document.getElementById('who').textContent = account.username + ' · ';
+}).catch(() => {});
+
+document.getElementById('password-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const oldInput = document.getElementById('old-password');
+  const newInput = document.getElementById('new-password');
+  const againInput = document.getElementById('new-password2');
+  const button = document.getElementById('password-btn');
+  const note = document.getElementById('password-note');
+  const MESSAGES = {
+    wrong_password: '现在的密码不对',
+    bad_password: '新密码要 6–64 位',
+    too_many_tries: '试太多次了，过一会儿再来',
+  };
+  // 没有找回密码,新密码打错一个字就进不来了,所以要输两遍
+  if (newInput.value !== againInput.value) {
+    note.className = 'account-note bad';
+    note.textContent = '两次新密码不一样';
+    return;
+  }
+  button.disabled = true;  // 连点两下的话第二次会报"现在的密码不对",其实已经改好了
+  try {
+    await Api.changePassword(oldInput.value, newInput.value);
+    oldInput.value = newInput.value = againInput.value = '';
+    note.className = 'account-note ok';
+    note.textContent = '改好了。别的设备要用新密码重新登录。';
+  } catch (err) {
+    note.className = 'account-note bad';
+    note.textContent = MESSAGES[err.message] || '没改成，再试一次';
+  }
+  button.disabled = false;
+});
+
+document.getElementById('logout-btn').addEventListener('click', async () => {
+  try { await Api.logout(); } catch (e) { /* 退不掉也回登录页 */ }
+  location.replace('/login');
+});
+
+// 整页重新加载:图表不能在同一块画布上画第二次,没数据时画布也已经换成了提示
+document.getElementById('refresh-btn').addEventListener('click', () => location.reload());
 
 loadDashboard();

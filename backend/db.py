@@ -1,13 +1,19 @@
 """SQLite 数据访问层。
 
 所有数据库操作集中在这里。其他模块通过 import 函数使用,不直接接触 sqlite3。
-单玩家场景,player id 固定为 1。
+
+每个账号一个存档文件 (data/players/<账号 id>.db),里面的表和以前单玩家时一模一样,
+所以 player_state 还是只有 id = 1 那一行。这次请求读写谁的存档由 use_player() 决定
+(backend/auth.py 在每个 /api 请求开头调)。账号和登录记录在 data/accounts.db。
 """
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
+import threading
 from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Literal
@@ -15,7 +21,18 @@ from typing import Any, Literal
 from . import diao_yu
 from .cosmetics import SLOTS
 
-DB_PATH = Path(__file__).parent.parent / "data" / "game.db"
+# 数据目录。部署时用环境变量 MATH_GAME_DATA 指到代码外面,更新代码就碰不到存档
+DATA_DIR = Path(os.environ.get("MATH_GAME_DATA") or Path(__file__).parent.parent / "data")
+
+# 只给测试和工具用:设了以后不看是谁登录,所有存档操作都走这一个库。正式运行时一直是 None
+DB_PATH: Path | None = None
+
+# 以前单玩家时的存档,在 DATA_DIR 下面。用 backend/manage.py 的 adopt 交给一个账号
+LEGACY_DB = "game.db"
+
+_player: ContextVar[int | None] = ContextVar("player", default=None)
+_ready: set[Path] = set()          # 这次启动后已经建过表的存档
+_ready_lock = threading.Lock()
 
 # 所有可能的勋章 key,跟前端 BADGE_DEFS 保持同步
 BADGE_KEYS = [
@@ -33,17 +50,58 @@ BADGE_KEYS = [
 ]
 
 
-@contextmanager
-def get_conn():
-    """每次操作开一个连接,用完关掉。SQLite 在小负载下完全够用。"""
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(DB_PATH)
+def use_player(user_id: int | None) -> None:
+    """这次请求读写哪个账号的存档。"""
+    _player.set(user_id)
+
+
+def player_db_path(user_id: int) -> Path:
+    return DATA_DIR / "players" / f"{int(user_id)}.db"
+
+
+def _db_path() -> Path:
+    if DB_PATH is not None:
+        return DB_PATH
+    user_id = _player.get()
+    if user_id is None:
+        # 宁可报错,也不能读到别人的存档
+        raise RuntimeError("没有登录的玩家,不知道该读写谁的存档")
+    return player_db_path(user_id)
+
+
+def _connect(path: Path, **kwargs) -> sqlite3.Connection:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(path, timeout=10, **kwargs)
     conn.row_factory = sqlite3.Row
+    return conn
+
+
+@contextmanager
+def _commit(conn: sqlite3.Connection):
     try:
         yield conn
         conn.commit()
     finally:
         conn.close()
+
+
+def _ensure_schema(path: Path) -> None:
+    """一个存档第一次用到时建表、补字段。新账号的存档就是这样建出来的。"""
+    if path in _ready and path.exists():
+        return
+    with _ready_lock:
+        if path in _ready and path.exists():
+            return
+        with _commit(_connect(path)) as conn:
+            _init_schema(conn)
+        _ready.add(path)
+
+
+def get_conn():
+    """当前玩家的存档。每次操作开一个连接,用完关掉。SQLite 在小负载下完全够用。"""
+    path = _db_path()
+    _ensure_schema(path)
+    return _commit(_connect(path))
 
 
 def _ensure_player_state_columns(conn: sqlite3.Connection) -> None:
@@ -76,155 +134,162 @@ def _ensure_player_state_columns(conn: sqlite3.Connection) -> None:
 
 
 def init_db() -> None:
-    """初始化 schema。幂等,可以重复调用。"""
-    with get_conn() as conn:
-        c = conn.cursor()
-        c.executescript("""
-        CREATE TABLE IF NOT EXISTS player_state (
-            id INTEGER PRIMARY KEY,
-            total_coins INTEGER DEFAULT 0,
-            total_correct INTEGER DEFAULT 0,
-            total_answered INTEGER DEFAULT 0,
-            best_combo INTEGER DEFAULT 0,
-            badges TEXT DEFAULT '{}'
-        );
+    """给当前玩家的存档建表、补字段。幂等,可以重复调用。平时不用调,get_conn 会自己做。"""
+    path = _db_path()
+    with _ready_lock:
+        with _commit(_connect(path)) as conn:
+            _init_schema(conn)
+        _ready.add(path)
 
-        CREATE TABLE IF NOT EXISTS answers (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            a INTEGER NOT NULL,
-            b INTEGER NOT NULL,
-            user_answer INTEGER,
-            correct INTEGER NOT NULL,
-            elapsed_ms INTEGER,
-            used_hint INTEGER DEFAULT 0,
-            created_at TEXT DEFAULT (datetime('now', 'localtime'))
-        );
 
-        CREATE TABLE IF NOT EXISTS daily_log (
-            date TEXT PRIMARY KEY,
-            questions_done INTEGER DEFAULT 0,
-            correct_count INTEGER DEFAULT 0
-        );
+def _init_schema(conn: sqlite3.Connection) -> None:
+    c = conn.cursor()
+    c.executescript("""
+    CREATE TABLE IF NOT EXISTS player_state (
+        id INTEGER PRIMARY KEY,
+        total_coins INTEGER DEFAULT 0,
+        total_correct INTEGER DEFAULT 0,
+        total_answered INTEGER DEFAULT 0,
+        best_combo INTEGER DEFAULT 0,
+        badges TEXT DEFAULT '{}'
+    );
 
-        CREATE TABLE IF NOT EXISTS decompose_answers (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            number INTEGER NOT NULL,
-            question_type TEXT NOT NULL,
-            user_tens INTEGER,
-            user_ones INTEGER,
-            user_number INTEGER,
-            correct INTEGER NOT NULL,
-            elapsed_ms INTEGER,
-            created_at TEXT DEFAULT (datetime('now', 'localtime'))
-        );
+    CREATE TABLE IF NOT EXISTS answers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        a INTEGER NOT NULL,
+        b INTEGER NOT NULL,
+        user_answer INTEGER,
+        correct INTEGER NOT NULL,
+        elapsed_ms INTEGER,
+        used_hint INTEGER DEFAULT 0,
+        created_at TEXT DEFAULT (datetime('now', 'localtime'))
+    );
 
-        CREATE INDEX IF NOT EXISTS idx_decompose_created ON decompose_answers(created_at);
-        CREATE INDEX IF NOT EXISTS idx_decompose_type ON decompose_answers(question_type);
+    CREATE TABLE IF NOT EXISTS daily_log (
+        date TEXT PRIMARY KEY,
+        questions_done INTEGER DEFAULT 0,
+        correct_count INTEGER DEFAULT 0
+    );
 
-        CREATE INDEX IF NOT EXISTS idx_answers_created ON answers(created_at);
-        CREATE INDEX IF NOT EXISTS idx_answers_correct ON answers(correct);
+    CREATE TABLE IF NOT EXISTS decompose_answers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        number INTEGER NOT NULL,
+        question_type TEXT NOT NULL,
+        user_tens INTEGER,
+        user_ones INTEGER,
+        user_number INTEGER,
+        correct INTEGER NOT NULL,
+        elapsed_ms INTEGER,
+        created_at TEXT DEFAULT (datetime('now', 'localtime'))
+    );
 
-        -- 英语三步闯关 (san-bu):每个空一行
-        CREATE TABLE IF NOT EXISTS grammar_answers (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            item_id TEXT NOT NULL,          -- 题库里的空,如 '1A-0'
-            stage_id TEXT NOT NULL,
-            mode TEXT NOT NULL,             -- drill / book / review / passage / tafang (塔防) / diaoyu (钓鱼)
-            user_answer TEXT,
-            correct INTEGER NOT NULL,
-            perfect INTEGER DEFAULT 0,      -- 三步都一次做对 (短文题恒为 0)
-            pred_misses INTEGER DEFAULT 0,  -- 第一步"找谓语"点错几次
-            cat_misses INTEGER DEFAULT 0,   -- 第二步"定词性"选错几次
-            elapsed_ms INTEGER,             -- 短文题不按空计时,留 NULL
-            created_at TEXT DEFAULT (datetime('now', 'localtime'))
-        );
+    CREATE INDEX IF NOT EXISTS idx_decompose_created ON decompose_answers(created_at);
+    CREATE INDEX IF NOT EXISTS idx_decompose_type ON decompose_answers(question_type);
 
-        -- 每关的最好成绩和是否过关 (过关后解锁下一关)
-        CREATE TABLE IF NOT EXISTS grammar_progress (
-            stage_id TEXT PRIMARY KEY,
-            best INTEGER DEFAULT 0,
-            total INTEGER NOT NULL,
-            passed INTEGER DEFAULT 0,
-            updated_at TEXT DEFAULT (datetime('now', 'localtime'))
-        );
+    CREATE INDEX IF NOT EXISTS idx_answers_created ON answers(created_at);
+    CREATE INDEX IF NOT EXISTS idx_answers_correct ON answers(correct);
 
-        -- 错题本:做错自动加入,在错题重练里做对后划掉
-        CREATE TABLE IF NOT EXISTS grammar_book (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            item_id TEXT NOT NULL UNIQUE,
-            added_at TEXT DEFAULT (datetime('now', 'localtime'))
-        );
+    -- 英语三步闯关 (san-bu):每个空一行
+    CREATE TABLE IF NOT EXISTS grammar_answers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        item_id TEXT NOT NULL,          -- 题库里的空,如 '1A-0'
+        stage_id TEXT NOT NULL,
+        mode TEXT NOT NULL,             -- drill / book / review / passage / tafang (塔防) / diaoyu (钓鱼)
+        user_answer TEXT,
+        correct INTEGER NOT NULL,
+        perfect INTEGER DEFAULT 0,      -- 三步都一次做对 (短文题恒为 0)
+        pred_misses INTEGER DEFAULT 0,  -- 第一步"找谓语"点错几次
+        cat_misses INTEGER DEFAULT 0,   -- 第二步"定词性"选错几次
+        elapsed_ms INTEGER,             -- 短文题不按空计时,留 NULL
+        created_at TEXT DEFAULT (datetime('now', 'localtime'))
+    );
 
-        -- 乘除法题 (塔防、海底钓鱼):每次作答一行
-        CREATE TABLE IF NOT EXISTS cheng_chu_answers (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            item_id TEXT NOT NULL,          -- backend/cheng_chu.py 的题号,如 'MUL-3-7'
-            kind TEXT NOT NULL,             -- 题型,如 'MUL'
-            user_answer TEXT,
-            correct INTEGER NOT NULL,
-            elapsed_ms INTEGER,
-            used_hint INTEGER DEFAULT 0,
-            created_at TEXT DEFAULT (datetime('now', 'localtime'))
-        );
+    -- 每关的最好成绩和是否过关 (过关后解锁下一关)
+    CREATE TABLE IF NOT EXISTS grammar_progress (
+        stage_id TEXT PRIMARY KEY,
+        best INTEGER DEFAULT 0,
+        total INTEGER NOT NULL,
+        passed INTEGER DEFAULT 0,
+        updated_at TEXT DEFAULT (datetime('now', 'localtime'))
+    );
 
-        -- 去绝对值的题 (海底钓鱼):每次作答一行
-        CREATE TABLE IF NOT EXISTS jue_dui_zhi_answers (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            item_id TEXT NOT NULL,          -- backend/jue_dui_zhi.py 的题号,如 'OPEN-5-2'
-            kind TEXT NOT NULL,             -- 题型,如 'OPEN'
-            user_answer TEXT,
-            correct INTEGER NOT NULL,
-            elapsed_ms INTEGER,
-            used_hint INTEGER DEFAULT 0,
-            created_at TEXT DEFAULT (datetime('now', 'localtime'))
-        );
+    -- 错题本:做错自动加入,在错题重练里做对后划掉
+    CREATE TABLE IF NOT EXISTS grammar_book (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        item_id TEXT NOT NULL UNIQUE,
+        added_at TEXT DEFAULT (datetime('now', 'localtime'))
+    );
 
-        CREATE INDEX IF NOT EXISTS idx_grammar_answers_created ON grammar_answers(created_at);
+    -- 乘除法题 (塔防、海底钓鱼):每次作答一行
+    CREATE TABLE IF NOT EXISTS cheng_chu_answers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        item_id TEXT NOT NULL,          -- backend/cheng_chu.py 的题号,如 'MUL-3-7'
+        kind TEXT NOT NULL,             -- 题型,如 'MUL'
+        user_answer TEXT,
+        correct INTEGER NOT NULL,
+        elapsed_ms INTEGER,
+        used_hint INTEGER DEFAULT 0,
+        created_at TEXT DEFAULT (datetime('now', 'localtime'))
+    );
 
-        -- 英语阅读闯关 (yue-du):每道题一行
-        -- 海底钓鱼的图鉴:每种鱼一行
-        CREATE TABLE IF NOT EXISTS fish_album (
-            kind TEXT PRIMARY KEY,          -- backend/diao_yu.py 的 FISH_KINDS
-            count INTEGER NOT NULL DEFAULT 0,
-            first_at TEXT DEFAULT (datetime('now', 'localtime'))
-        );
+    -- 去绝对值的题 (海底钓鱼):每次作答一行
+    CREATE TABLE IF NOT EXISTS jue_dui_zhi_answers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        item_id TEXT NOT NULL,          -- backend/jue_dui_zhi.py 的题号,如 'OPEN-5-2'
+        kind TEXT NOT NULL,             -- 题型,如 'OPEN'
+        user_answer TEXT,
+        correct INTEGER NOT NULL,
+        elapsed_ms INTEGER,
+        used_hint INTEGER DEFAULT 0,
+        created_at TEXT DEFAULT (datetime('now', 'localtime'))
+    );
 
-        -- 买到的鱼竿:每根一行 (送的木头竿不在里面)。宝石和正在用的鱼竿在 player_state 里
-        CREATE TABLE IF NOT EXISTS fish_rods (
-            kind TEXT PRIMARY KEY,          -- backend/diao_yu.py 的 RODS
-            level INTEGER NOT NULL DEFAULT 1,
-            bought_at TEXT DEFAULT (datetime('now', 'localtime'))
-        );
+    CREATE INDEX IF NOT EXISTS idx_grammar_answers_created ON grammar_answers(created_at);
 
-        CREATE TABLE IF NOT EXISTS reading_answers (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            question_id TEXT NOT NULL,      -- 题库里的题,如 'R5A-0'
-            stage_id TEXT NOT NULL,
-            mode TEXT NOT NULL,             -- stage 正常闯关 / redo 错题重做
-            choice TEXT,                    -- 选的字母
-            correct INTEGER NOT NULL,
-            perfect INTEGER DEFAULT 0,      -- 第一步"找线索"也一次做对
-            clue_misses INTEGER DEFAULT 0,  -- 第一步点错几次 (点"告诉我"也算一次)
-            elapsed_ms INTEGER,
-            created_at TEXT DEFAULT (datetime('now', 'localtime'))
-        );
+    -- 英语阅读闯关 (yue-du):每道题一行
+    -- 海底钓鱼的图鉴:每种鱼一行
+    CREATE TABLE IF NOT EXISTS fish_album (
+        kind TEXT PRIMARY KEY,          -- backend/diao_yu.py 的 FISH_KINDS
+        count INTEGER NOT NULL DEFAULT 0,
+        first_at TEXT DEFAULT (datetime('now', 'localtime'))
+    );
 
-        -- 每关的最好成绩和是否过关 (阅读闯关的关卡都不上锁)
-        CREATE TABLE IF NOT EXISTS reading_progress (
-            stage_id TEXT PRIMARY KEY,
-            best INTEGER DEFAULT 0,
-            total INTEGER NOT NULL,
-            passed INTEGER DEFAULT 0,
-            updated_at TEXT DEFAULT (datetime('now', 'localtime'))
-        );
+    -- 买到的鱼竿:每根一行 (送的木头竿不在里面)。宝石和正在用的鱼竿在 player_state 里
+    CREATE TABLE IF NOT EXISTS fish_rods (
+        kind TEXT PRIMARY KEY,          -- backend/diao_yu.py 的 RODS
+        level INTEGER NOT NULL DEFAULT 1,
+        bought_at TEXT DEFAULT (datetime('now', 'localtime'))
+    );
 
-        CREATE INDEX IF NOT EXISTS idx_reading_answers_created ON reading_answers(created_at);
-        """)
+    CREATE TABLE IF NOT EXISTS reading_answers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        question_id TEXT NOT NULL,      -- 题库里的题,如 'R5A-0'
+        stage_id TEXT NOT NULL,
+        mode TEXT NOT NULL,             -- stage 正常闯关 / redo 错题重做
+        choice TEXT,                    -- 选的字母
+        correct INTEGER NOT NULL,
+        perfect INTEGER DEFAULT 0,      -- 第一步"找线索"也一次做对
+        clue_misses INTEGER DEFAULT 0,  -- 第一步点错几次 (点"告诉我"也算一次)
+        elapsed_ms INTEGER,
+        created_at TEXT DEFAULT (datetime('now', 'localtime'))
+    );
 
-        # 确保有玩家记录
-        c.execute("INSERT OR IGNORE INTO player_state (id) VALUES (1)")
+    -- 每关的最好成绩和是否过关 (阅读闯关的关卡都不上锁)
+    CREATE TABLE IF NOT EXISTS reading_progress (
+        stage_id TEXT PRIMARY KEY,
+        best INTEGER DEFAULT 0,
+        total INTEGER NOT NULL,
+        passed INTEGER DEFAULT 0,
+        updated_at TEXT DEFAULT (datetime('now', 'localtime'))
+    );
 
-        _ensure_player_state_columns(conn)
+    CREATE INDEX IF NOT EXISTS idx_reading_answers_created ON reading_answers(created_at);
+    """)
+
+    # 确保有玩家记录
+    c.execute("INSERT OR IGNORE INTO player_state (id) VALUES (1)")
+
+    _ensure_player_state_columns(conn)
 
 
 def today_str() -> str:
@@ -377,12 +442,12 @@ def buy_cosmetic(cosmetic_id: str, slot: str, price: int) -> dict[str, Any]:
 
     成功:扣金币、加入 owned、装备到对应 slot,返回新 player_state。
     """
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    # 这里用裸 sqlite3 而不是 get_conn(),因为我们需要显式 BEGIN IMMEDIATE
+    # 这里用裸连接而不是 get_conn(),因为我们需要显式 BEGIN IMMEDIATE
     # 以保证 SELECT-then-UPDATE 的原子性(防双击重复购买)。
     # get_conn() 在退出时自动 commit,与显式事务管理冲突。
-    conn = sqlite3.connect(DB_PATH, isolation_level=None)
-    conn.row_factory = sqlite3.Row
+    path = _db_path()
+    _ensure_schema(path)
+    conn = _connect(path, isolation_level=None)
     try:
         conn.execute("BEGIN IMMEDIATE")
         row = conn.execute(
@@ -875,3 +940,150 @@ def equip_rod(kind: str) -> dict[str, Any]:
             raise RodError("not_owned")
         conn.execute("UPDATE player_state SET equipped_rod = ? WHERE id = 1", (kind,))
         return _rod_shop(conn)
+
+
+# ============== 账号和登录 (data/accounts.db) ==============
+# 这里只管存取。密码怎么算、cookie 怎么发在 backend/auth.py。
+
+class UserError(Exception):
+    """注册没成功。reason 会原样发给前端。"""
+    def __init__(self, reason: Literal["name_taken", "full"]):
+        super().__init__(reason)
+        self.reason = reason
+
+
+def _accounts_conn():
+    return _commit(_connect(DATA_DIR / "accounts.db"))
+
+
+def init_accounts() -> None:
+    """建账号表。幂等,服务器启动时调一次。"""
+    with _accounts_conn() as conn:
+        conn.executescript("""
+        CREATE TABLE IF NOT EXISTS users (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,   -- 不重复用,存档文件名就是它
+            username TEXT NOT NULL,                 -- 注册时写的名字,显示用
+            name_key TEXT NOT NULL UNIQUE,          -- 名字转成小写,查重和登录用
+            password_hash TEXT NOT NULL,
+            created_at TEXT DEFAULT (datetime('now', 'localtime'))
+        );
+
+        -- 登录记录:一台设备登录一次就有一行
+        CREATE TABLE IF NOT EXISTS sessions (
+            token_hash TEXT PRIMARY KEY,            -- cookie 的 SHA-256。不存原文,库被人拿走也登不进来
+            user_id INTEGER NOT NULL REFERENCES users(id),
+            expires_at INTEGER NOT NULL,            -- unix 秒
+            created_at TEXT DEFAULT (datetime('now', 'localtime'))
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
+        """)
+
+
+def create_user(username: str, name_key: str, password_hash: str, *, max_users: int) -> int:
+    """新建账号,返回 id。名字有人用了、账号满了就抛 UserError。"""
+    with _accounts_conn() as conn:
+        conn.execute("BEGIN IMMEDIATE")  # 先锁住再数,两个人同时注册也不会超
+        if conn.execute("SELECT 1 FROM users WHERE name_key = ?", (name_key,)).fetchone():
+            raise UserError("name_taken")
+        if conn.execute("SELECT COUNT(*) FROM users").fetchone()[0] >= max_users:
+            raise UserError("full")
+        return conn.execute(
+            "INSERT INTO users (username, name_key, password_hash) VALUES (?, ?, ?)",
+            (username, name_key, password_hash),
+        ).lastrowid
+
+
+def get_user(name_key: str) -> dict[str, Any] | None:
+    with _accounts_conn() as conn:
+        row = conn.execute(
+            "SELECT id, username, password_hash FROM users WHERE name_key = ?", (name_key,)
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def list_users() -> list[dict[str, Any]]:
+    with _accounts_conn() as conn:
+        return [dict(r) for r in conn.execute("SELECT id, username, created_at FROM users ORDER BY id")]
+
+
+def set_password(user_id: int, password_hash: str, *, keep_session: str | None = None) -> None:
+    """改密码,别的设备都要重新登录。keep_session 是正在用的这台的 token_hash。"""
+    with _accounts_conn() as conn:
+        conn.execute("UPDATE users SET password_hash = ? WHERE id = ?", (password_hash, user_id))
+        conn.execute(
+            "DELETE FROM sessions WHERE user_id = ? AND token_hash IS NOT ?", (user_id, keep_session)
+        )
+
+
+MAX_SESSIONS_PER_USER = 20  # 一个账号最多同时登录这么多台设备,再多就把最早登录的挤掉
+
+
+def add_session(token_hash: str, user_id: int, password_hash: str, *, now: int, expires_at: int) -> bool:
+    """记一次登录。password_hash 是调用方刚验过的那个;这期间密码被改了就不记,返回 False。"""
+    with _accounts_conn() as conn:
+        conn.execute("DELETE FROM sessions WHERE expires_at <= ?", (now,))  # 顺手清掉过期的
+        added = conn.execute(
+            """INSERT INTO sessions (token_hash, user_id, expires_at)
+               SELECT ?, id, ? FROM users WHERE id = ? AND password_hash = ?""",
+            (token_hash, expires_at, user_id, password_hash),
+        ).rowcount
+        # 不让人靠反复登录把这张表撑大
+        conn.execute(
+            """DELETE FROM sessions WHERE user_id = ? AND token_hash NOT IN (
+                   SELECT token_hash FROM sessions WHERE user_id = ?
+                   ORDER BY expires_at DESC, rowid DESC LIMIT ?)""",
+            (user_id, user_id, MAX_SESSIONS_PER_USER),
+        )
+    return added == 1
+
+
+def get_session_user(token_hash: str, *, now: int) -> dict[str, Any] | None:
+    """这个 cookie 是谁的。没登录、过期了返回 None。"""
+    with _accounts_conn() as conn:
+        row = conn.execute(
+            """SELECT u.id, u.username, u.password_hash FROM sessions s
+               JOIN users u ON u.id = s.user_id
+               WHERE s.token_hash = ? AND s.expires_at > ?""",
+            (token_hash, now),
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def delete_session(token_hash: str) -> None:
+    with _accounts_conn() as conn:
+        conn.execute("DELETE FROM sessions WHERE token_hash = ?", (token_hash,))
+
+
+def adopt_legacy_db(user_id: int) -> Path:
+    """把以前单玩家的存档 (DATA_DIR/game.db) 复制给一个账号。原来的文件不动,留着当备份。
+
+    这个账号已经有存档了就抛 FileExistsError,不覆盖。
+    """
+    source, target = DATA_DIR / LEGACY_DB, player_db_path(user_id)
+    if not source.exists():
+        raise FileNotFoundError(source)
+    if target.exists():
+        raise FileExistsError(target)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    # 先复制到临时文件,弄好了再改名:老存档是坏的、复制到一半出错,都不会留下半个存档
+    tmp = target.with_name(target.name + ".adopting")
+    tmp.unlink(missing_ok=True)
+    try:
+        # 用 SQLite 自己的备份,老服务器还开着、正在写也能拿到完整的一份
+        src = sqlite3.connect(f"{source.resolve().as_uri()}?mode=ro", uri=True)
+        dst = sqlite3.connect(tmp)
+        try:
+            src.backup(dst)
+        finally:
+            dst.close()
+            src.close()
+        # 这里就把老库缺的表和字段补上,不指望正在跑的服务器再补一次
+        with _commit(_connect(tmp)) as conn:
+            _init_schema(conn)
+        if target.exists():
+            raise FileExistsError(target)
+        os.replace(tmp, target)
+    finally:
+        tmp.unlink(missing_ok=True)
+    return target

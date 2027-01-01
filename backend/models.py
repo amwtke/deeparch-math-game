@@ -494,3 +494,32 @@ class RodRequest(BaseModel):
 
 class RodUpgradeRequest(RodRequest):
     level: int = Field(..., ge=2, le=9)  # 想升到几级 (连点两下时第二下会被挡住)
+
+
+# ============== 账号和登录 ==============
+
+class RegisterRequest(BaseModel):
+    """名字和密码合不合规矩在 backend/auth.py 里查,这里只挡住特别长的。"""
+    username: str = Field(..., max_length=40)
+    password: str = Field(..., max_length=200)
+    invite_code: str = Field("", max_length=100)
+
+
+class LoginRequest(BaseModel):
+    username: str = Field(..., max_length=40)
+    password: str = Field(..., max_length=200)
+
+
+class PasswordChangeRequest(BaseModel):
+    old_password: str = Field(..., max_length=200)
+    new_password: str = Field(..., max_length=200)
+
+
+class Account(BaseModel):
+    username: str
+
+
+class AuthConfig(BaseModel):
+    """登录页要知道的:注册要不要邀请码,页脚写什么备案号。"""
+    invite_required: bool
+    icp: str = ""

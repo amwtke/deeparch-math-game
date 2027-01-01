@@ -4,9 +4,10 @@
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 
 from . import cheng_chu, db, diao_yu, grammar, jue_dui_zhi, reading, ta_fang
+from .auth import require_user
 from .cosmetics import COSMETICS
 from .models import (
     AbsBank, AbsSubmit,
@@ -25,7 +26,8 @@ from .models import (
     TaFangBank,
 )
 
-router = APIRouter(prefix="/api")
+# 这里的接口都要登录。require_user 会告诉 db.py 读写谁的存档,所以下面不用管是哪个玩家
+router = APIRouter(prefix="/api", dependencies=[Depends(require_user)])
 
 DAILY_TARGET = 10  # 每日任务目标题数
 
@@ -158,7 +160,7 @@ def get_stats(days: int = 30) -> StatsResponse:
 
 @router.post("/reset")
 def reset() -> dict:
-    """开发用:清空所有数据。"""
+    """清空当前登录的这个账号的所有数据。"""
     db.reset_all()
     return {"ok": True, "message": "数据已清空"}
 

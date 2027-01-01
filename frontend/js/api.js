@@ -3,18 +3,27 @@
 
 const API_BASE = '';  // 同源,不需要前缀
 
+// 没登录 (或者登录过期了) 就去登录页
+function checkLogin(res) {
+  if (res.status === 401) {
+    location.replace('/login');  // replace:登录后按"后退"不会回到上一个人的页面
+    throw Object.assign(new Error('没有登录'), { login: true });  // 马上就跳走了,游戏看到 login 不用再提示
+  }
+  return res;
+}
+
 async function apiGet(path) {
-  const res = await fetch(API_BASE + path);
+  const res = checkLogin(await fetch(API_BASE + path));
   if (!res.ok) throw new Error(`GET ${path} 失败: ${res.status}`);
   return res.json();
 }
 
 async function apiPost(path, body) {
-  const res = await fetch(API_BASE + path, {
+  const res = checkLogin(await fetch(API_BASE + path, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body || {}),
-  });
+  }));
   if (!res.ok) throw new Error(`POST ${path} 失败: ${res.status}`);
   const data = await res.json();
   if ('coins_lost' in data) window.Platform?.showLoss?.(data);  // 判题结果:答错扣了东西就提示,每个游戏都一样
@@ -62,12 +71,28 @@ const Api = {
   getStats: (days = 30) => apiGet(`/api/stats?days=${days}`),
   reset: () => apiPost('/api/reset'),
 
+  // 账号
+  me: () => apiGet('/api/auth/me'),
+  logout: () => apiPost('/api/auth/logout'),
+  changePassword: async (oldPassword, newPassword) => {
+    const r = checkLogin(await fetch('/api/auth/password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ old_password: oldPassword, new_password: newPassword }),
+    }));
+    if (!r.ok) {
+      const detail = (await r.json().catch(() => ({}))).detail || 'failed';
+      throw new Error(detail);
+    }
+    return r.json();
+  },
+
   equipCosmetic: async (slot, cosmeticId) => {
-    const r = await fetch('/api/cosmetics/equip', {
+    const r = checkLogin(await fetch('/api/cosmetics/equip', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ slot, cosmetic_id: cosmeticId }),
-    });
+    }));
     if (!r.ok) {
       const detail = (await r.json().catch(() => ({}))).detail || 'equip failed';
       throw new Error(detail);
@@ -76,11 +101,11 @@ const Api = {
   },
 
   buyCosmetic: async (cosmeticId) => {
-    const r = await fetch('/api/cosmetics/buy', {
+    const r = checkLogin(await fetch('/api/cosmetics/buy', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ cosmetic_id: cosmeticId }),
-    });
+    }));
     if (!r.ok) {
       const detail = (await r.json().catch(() => ({}))).detail || 'buy failed';
       throw new Error(detail);

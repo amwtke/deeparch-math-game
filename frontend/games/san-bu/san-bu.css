@@ -1,8 +1,8 @@
 /* === 英语三步闯关 (san-bu) - 游戏专属样式 ===
    像素风:沿用平台的草地/金块/红石/钻石配色和立体边框。
    英文句子用 VT323 像素字体 (比 Press Start 2P 好认),中文仍是 ZCOOL KuaiLe。
-   所有规则都挂在 .sb-root 或 sb- 前缀下,不影响其他游戏。 */
-@import url('https://fonts.googleapis.com/css2?family=VT323&display=swap');
+   所有规则都挂在 .sb-root 或 sb- 前缀下,不影响其他游戏。
+   VT323 和别的字体一起在 /fonts/fonts.css 里 (pixel.css 引入的)。 */
 
 .sb-root {
   --sb-paper: #FFFDF4;

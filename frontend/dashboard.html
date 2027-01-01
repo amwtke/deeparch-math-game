@@ -4,8 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>📊 家长仪表盘 - 凑十大冒险</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⛏</text></svg>">
 <link rel="stylesheet" href="/css/dashboard.css">
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="/js/vendor/chart-4.4.0.umd.js"></script>
 </head>
 <body>
 
@@ -13,9 +14,12 @@
   <header>
     <div>
       <h1>📊 凑十大冒险 - 家长仪表盘</h1>
-      <div class="subtitle">最近 30 天的练习数据</div>
+      <div class="subtitle"><span id="who"></span>最近 30 天的练习数据</div>
     </div>
-    <button id="refresh-btn" class="refresh-btn">↻ 刷新</button>
+    <div class="header-actions">
+      <a class="refresh-btn" href="/">← 回游戏</a>
+      <button id="refresh-btn" class="refresh-btn">↻ 刷新</button>
+    </div>
   </header>
 
   <div id="kpi-grid" class="kpi-grid"></div>
@@ -32,6 +36,24 @@
       <h2>🎯 最容易错的题</h2>
       <div id="wrong-table-container"></div>
     </div>
+  </div>
+
+  <div class="section account">
+    <h2>🔑 账号</h2>
+    <form id="password-form" class="account-form" novalidate>
+      <label>现在的密码
+        <input id="old-password" type="password" maxlength="64" autocomplete="current-password">
+      </label>
+      <label>新密码 (至少 6 位)
+        <input id="new-password" type="password" maxlength="64" autocomplete="new-password">
+      </label>
+      <label>再输一次新密码
+        <input id="new-password2" type="password" maxlength="64" autocomplete="new-password">
+      </label>
+      <button type="submit" id="password-btn" class="refresh-btn">改密码</button>
+      <button type="button" id="logout-btn" class="refresh-btn plain">退出登录</button>
+    </form>
+    <div id="password-note" class="account-note" role="status"></div>
   </div>
 </div>
 

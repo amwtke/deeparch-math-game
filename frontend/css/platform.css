@@ -97,6 +97,43 @@ html.zoomed, html.zoomed * { touch-action: auto !important; }
   margin-top: 8px;
 }
 
+/* 首页最下面一行:家长仪表盘 + 现在是谁在玩、换人 */
+.home-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+.home-foot .parent-link { margin-top: 0; }
+.account-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 4px 2px 12px;
+  background: rgba(0, 0, 0, 0.5);
+  color: white;
+  font-size: 16px;
+}
+.account-name {
+  max-width: 9em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.account-switch {
+  min-height: 36px;
+  padding: 0 14px;
+  font-family: inherit;
+  font-size: 15px;
+  color: var(--text);
+  background: #E0E0E0;
+  border: 3px solid;
+  border-color: #F5F5F5 #9E9E9E #9E9E9E #F5F5F5;
+  cursor: pointer;
+}
+
 /* === 游戏挂载点 === */
 .hidden { display: none !important; }
 .platform-screen.hidden { display: none; }

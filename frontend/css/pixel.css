@@ -1,5 +1,5 @@
 /* === 游戏平台 - 共享像素风样式 === */
-@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=ZCOOL+KuaiLe&display=swap');
+@import url('/fonts/fonts.css');  /* 字体放在自己服务器上 (tools/fetch_fonts.py),国内也能用 */
 
 * {
   box-sizing: border-box;

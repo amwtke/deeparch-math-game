@@ -286,7 +286,7 @@ async function onSubmit() {
       current_combo: currentCombo,
     });
   } catch (e) {
-    alert('网络出错: ' + e.message);
+    if (!e.login) alert('网络出错: ' + e.message);  // 登录过期的话 api.js 已经在跳登录页了
     return;
   }
 

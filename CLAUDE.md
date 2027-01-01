@@ -21,6 +21,8 @@
                                └──────────────────┘
 ```
 
+服务器可以是家用电脑 (`./run.sh`),也可以是公网上的云服务器 (`deploy/`,见 README)。两种都要登录。
+
 **前端是单页应用 (SPA),没有路由**。所有"屏幕切换"都是 `game.js` 内部的 `render()` 函数在切换 DOM,不是真的换 URL。
 
 ## 后端 (`backend/`)
@@ -29,13 +31,33 @@
 
 - `main.py` —— FastAPI 应用入口,挂载静态文件和路由
 - `db.py` —— SQLite 连接管理 + schema + CRUD 函数。**所有数据库操作都在这里**,其他文件不直接 import sqlite3
+- `auth.py` —— 账号、登录、"这次请求是谁" (见下面"账号和登录")
+- `manage.py` —— 在服务器上管账号的命令行小工具 (`users` / `adopt` / `passwd`)
 - `models.py` —— Pydantic 模型 (请求/响应)
 - `api.py` —— REST 端点定义,从 `db.py` 调函数
 
+### 账号和登录
+
+每个玩家一个账号,**每个账号一个存档文件** `data/players/<账号 id>.db`。存档里的表和单玩家时一模一样,所以下面的 schema、`WHERE id = 1` 都没变;变的只是"打开哪个文件"。
+
+- `api.py` 的 router 挂了 `Depends(require_user)`: 没登录回 401;登录了就调 `db.use_player(账号 id)`,之后这次请求里所有 `db.*` 函数读写的都是这个人的存档。**所以写新接口、新 `db` 函数都不用管是哪个玩家**,照单玩家写就行
+- 新接口必须加在 `api.py` 的 router 上。没走 `require_user` 就调 `db.*` 会直接报错 (不知道读谁的存档时宁可报错,也不读到别人的)。`tests/test_auth.py` 会把整个 app 的每个接口都不登录地请求一遍,看是不是 401 (真的不用登录的接口要写进那里的 `OPEN_TO_ALL`)
+- `require_user` 必须是 `async def`: `use_player` 用的是 contextvar,设在请求的任务里才会带进跑接口的线程
+- 账号表、登录记录在 `data/accounts.db` (`users`、`sessions`),函数在 `db.py` 最后一节。密码用 scrypt 算过再存;cookie 叫 `sid`,HttpOnly,库里只存它的 SHA-256,管 180 天
+- 接口 `/api/auth/*`: `register` (注册完就算登录)、`login`、`logout`、`me`、`password` (改密码,别的设备被踢下线)、`config` (登录页用: 要不要邀请码、备案号)。出错时 `detail` 是固定的原因 (`wrong_login`、`name_taken`、`bad_username`…),前端 `login.js` 翻成给孩子看的话
+- 防猜密码、防刷账号: `auth.py` 的几个 `Limiter` (记在内存里,所以服务器**只能开一个进程**),只数失败的次数,正常登录不受影响;公网上 nginx 另外给登录/注册/改密码限了每秒次数 (`deploy/setup-server.sh`)。环境变量 `MATH_GAME_INVITE` (注册邀请码)、`MATH_GAME_MAX_USERS`。一个账号最多同时登录 20 台设备,再多挤掉最早的
+- 页面 `/`、`/dashboard` 没登录会跳到 `/login` (`frontend/login.html` + `js/login.js` + `css/login.css`);`api.js` 收到 401 也跳过去。首页最下面显示是谁在玩、"换人";改密码在家长仪表盘
+- 没有找回密码 (不收邮箱、手机号)。忘了只能在服务器上 `python -m backend.manage passwd <名字>`
+- 老的单玩家存档 `data/game.db` 用 `python -m backend.manage adopt <名字>` 复制给一个账号 (要在这个账号登录游戏之前做;登录过就有存档了,不覆盖)
+- 测试: `client` 这个 fixture 当作已经登录,所有存档操作走一个临时库 (`db.DB_PATH`,只有测试会设);要测登录本身用 `site`
+- 数据目录可以用环境变量 `MATH_GAME_DATA` 指到别处 (公网部署时在代码目录外面,更新代码碰不到存档)
+
 ### 数据库 schema
 
+每个账号的存档文件里都是这些表:
+
 ```sql
--- 玩家状态 (单玩家,id 固定为 1)
+-- 玩家状态 (一个存档文件只有一个玩家,id 固定为 1)
 CREATE TABLE player_state (
     id INTEGER PRIMARY KEY,
     total_coins INTEGER DEFAULT 0,
@@ -69,7 +91,7 @@ CREATE TABLE daily_log (
 
 - `GET  /api/state` —— 拿当前玩家状态 (金币、勋章、今日进度)
 - `POST /api/answer` —— 提交一道题的答案,后端判对错 + 更新所有相关表 + 返回 `{correct, coins_earned, new_badges, today_progress}`
-- `GET  /api/stats` —— 给家长仪表盘用,返回最近 30 天的答题汇总、错题 top 10、正确率曲线
+- `GET  /api/stats` —— 给家长仪表盘用,返回最近 30 天的答题汇总、错题 top 10、正确率曲线 (只有当前登录账号的)
 - `GET/POST /api/ta-fang/cheng-chu` —— 塔防的乘除法题库和判题 (见下面"蛋糕保卫战")
 
 **注意**: 答案判定在后端做,前端只发 `{a, b, user_answer, elapsed_ms, used_hint}`。这样以后改算法 (例如允许多种正确写法) 只改一处。
@@ -184,7 +206,9 @@ CREATE TABLE daily_log (
 技术栈: **原生 HTML/CSS/JS,无框架**。理由: 项目小、孩子设备性能可能不高、避免构建步骤。
 
 - `index.html` —— 游戏主页,只有最小骨架,内容由 `game.js` 渲染
-- `dashboard.html` —— 家长仪表盘,用 Chart.js (CDN 加载) 画进度曲线
+- `dashboard.html` —— 家长仪表盘,用 Chart.js 画进度曲线 (`js/vendor/` 里,原样复制,别改)
+- `login.html` —— 登录 / 注册页
+- `fonts/` —— 字体和 `fonts.css`,都是 `tools/fetch_fonts.py` 下载、生成的。**不要引用外面的网址** (Google Fonts、CDN): 放到国内公网上会拿不到,家里断网时也要能玩
 - `css/pixel.css` —— 像素风样式
 - `js/game.js` —— **主控制器**,管理屏幕切换 (menu/tutorial/game/badges/victory) 和题目流程
 - `js/api.js` —— `fetch` 封装,所有后端调用走这里
@@ -239,10 +263,12 @@ CREATE TABLE daily_log (
 ### 调试
 - 后端日志: uvicorn 直接打到 stdout
 - 前端: Chrome DevTools, 手机连 USB 用远程调试
-- 数据库: `sqlite3 data/game.db`,然后 `.tables` `.schema`
+- 数据库: `uv run python -m backend.manage users` 看账号 id,然后 `sqlite3 data/players/<id>.db`,`.tables` `.schema`
 
 ## 已知限制
 
-- 单玩家 (player id 固定为 1)。多孩子需要加用户系统。
-- 没有认证,假设家庭局域网内可信。**不要部署到公网**。
+- 账号之间完全分开,没有排行榜、好友这些 (每人一个存档文件,跨账号查不了)。
+- 服务器只能开一个进程 (SQLite + 内存里的登录限速)。
+- 没有找回密码,没有注销账号的界面。
+- 公网上一定要走 HTTPS (密码是明文传到服务器再算的)。
 - 没做服务器端时区,`datetime('now', 'localtime')` 用服务器本地时间。
